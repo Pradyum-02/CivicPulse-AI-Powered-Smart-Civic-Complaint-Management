@@ -1,0 +1,21 @@
+{
+  "files.exclude": {
+    "**/.runtime": true,
+    "**/.venv": true,
+    "**/node_modules": true,
+    "**/__pycache__": true,
+    "**/.pytest_cache": true,
+    "**/dist": true,
+    "**/test-results": true,
+    "**/playwright-report": true,
+    "**/supabase/.temp": true
+  },
+  "search.exclude": {
+    "**/.runtime": true,
+    "**/.venv": true,
+    "**/node_modules": true,
+    "**/dist": true,
+    "**/test-results": true
+  },
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/Scripts/python.exe"
+}

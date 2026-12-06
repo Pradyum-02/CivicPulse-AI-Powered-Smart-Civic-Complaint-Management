@@ -1,0 +1,54 @@
+import { useEffect, useState } from 'react';
+import { ArrowRight, CircleCheck, Copy } from 'lucide-react';
+import { Loading, Notice } from '../components';
+import { api } from '../services/api';
+import ReportForm from './ReportForm';
+
+function Receipt({ receipt, onTrack, onHome }) {
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  async function copy(value, label) {
+    setError(''); setNotice('');
+    try { await navigator.clipboard.writeText(value); setNotice(`${label} copied.`); }
+    catch { setError(`Select and copy the ${label.toLowerCase()} shown below.`); }
+  }
+  return <section className="card form-card receipt-card">
+    <span className="section-icon"><CircleCheck size={23} /></span>
+    <h1>Complaint submitted successfully.</h1>
+    <div className="receipt-field"><strong>Your tracking number</strong>
+      <code>{receipt.tracking_code}</code>
+      <button type="button" className="button secondary" onClick={() => copy(receipt.tracking_code, 'Tracking number')}>
+        <Copy size={16} /> Copy tracking number
+      </button>
+    </div>
+    <div className="receipt-field receipt-key"><strong>Your private confirmation key</strong>
+      <p className="muted">Save this key now. You’ll need it to view repair photos and confirm or reopen the complaint. This is the only time it’s displayed.</p>
+      <code>{receipt.confirmation_key}</code>
+      <button type="button" className="button secondary" onClick={() => copy(receipt.confirmation_key, 'Confirmation key')}>
+        <Copy size={16} /> Copy confirmation key
+      </button>
+    </div>
+    <Notice>{error}</Notice><Notice good>{notice}</Notice>
+    <div className="public-actions"><button className="button primary" type="button" onClick={onTrack}>Track complaint <ArrowRight size={17} /></button>
+      <button className="button secondary" type="button" onClick={onHome}>Return to home</button></div>
+  </section>;
+}
+
+export default function GuestReport({ receipt, onCreated, onTrack, onHome }) {
+  const [catalog, setCatalog] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (receipt) return undefined;
+    const controller = new AbortController();
+    api('/guest/catalog', { signal: controller.signal }).then(setCatalog)
+      .catch((err) => { if (err.name !== 'AbortError') setError(err.message); });
+    return () => controller.abort();
+  }, [receipt]);
+
+  if (receipt) return <div className="public-page"><Receipt receipt={receipt} onTrack={onTrack} onHome={onHome} /></div>;
+  return <div className="public-page"><div className="page-heading public-page-heading"><div>
+    <h1>Report as a guest</h1><p className="muted">Add a photo and location so the right team can respond.</p>
+  </div></div>
+    {error ? <Notice>{error}</Notice> : catalog ? <ReportForm guest catalog={catalog} onCreated={onCreated} /> : <Loading />}
+  </div>;
+}

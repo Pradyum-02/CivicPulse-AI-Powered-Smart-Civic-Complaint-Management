@@ -1,0 +1,94 @@
+import hmac
+import time
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.responses import FileResponse, RedirectResponse
+
+from app.ai.images import read_photo
+from app.core.config import settings
+from app.core.security import require
+from app.services import admin, reports, storage
+from .schemas import Action, ActionInput, User
+
+
+router = APIRouter()
+
+
+@router.get("/api/catalog")
+def catalog(_user: User):
+    return admin.catalog()
+
+
+@router.post("/api/analysis")
+def analyze(request: Request, user: User, photo: Annotated[UploadFile, File()]):
+    require(user, "citizen")
+    return request.app.state.classifier.assess(read_photo(photo))
+
+
+@router.post("/api/reports", status_code=201)
+def create_report(
+    request: Request, user: User, photo: Annotated[UploadFile, File()],
+    title: Annotated[str, Form(min_length=5, max_length=120)],
+    description: Annotated[str, Form(min_length=10, max_length=2500)],
+    latitude: Annotated[float, Form(ge=-90, le=90)],
+    longitude: Annotated[float, Form(ge=-180, le=180)],
+    category: Annotated[str, Form(max_length=40)],
+    address: Annotated[str | None, Form(max_length=250)] = None,
+):
+    require(user, "citizen")
+    clean_title, clean_description = title.strip(), description.strip()
+    if len(clean_title) < 5 or len(clean_description) < 10:
+        raise HTTPException(422, "Enter a title and description with enough detail.")
+    image = read_photo(photo)
+    return reports.create(user, clean_title, clean_description, latitude, longitude, address,
+                          category, image, request.app.state.classifier.assess(image))
+
+
+@router.get("/api/reports")
+def report_list(user: User, status: str | None = None, department: UUID | None = None,
+                worker: UUID | None = None, q: Annotated[str | None, Query(max_length=120)] = None):
+    if status and status not in reports.STATUSES:
+        raise HTTPException(422, "Invalid complaint status.")
+    return reports.list_reports(user, status, department, worker, q)
+
+
+@router.get("/api/reports/{report_id}")
+def report_detail(report_id: UUID, user: User):
+    return reports.detail(user, report_id)
+
+
+@router.post("/api/reports/{report_id}/actions/{action}")
+def report_action(report_id: UUID, action: Action, payload: ActionInput, user: User):
+    return reports.apply_action(user, report_id, action, (payload.note or "").strip() or None, payload.rating)
+
+
+@router.post("/api/reports/{report_id}/proof")
+def report_proof(
+    report_id: UUID, user: User, photo: Annotated[UploadFile, File()],
+    note: Annotated[str | None, Form(max_length=1000)] = None,
+):
+    return reports.submit_proof(user, report_id, photo, (note or "").strip() or None)
+
+
+@router.get("/api/reports/{report_id}/media/{media_id}")
+def media(report_id: UUID, media_id: UUID, user: User):
+    return RedirectResponse(reports.signed_media(user, report_id, media_id))
+
+
+@router.get("/api/local-media/{path:path}")
+def local_media(path: str, expires: int, signature: str):
+    if settings().run_mode != "local" or expires < time.time():
+        raise HTTPException(404, "Photo not found.")
+    if not hmac.compare_digest(signature, storage.local_signature(path, expires)):
+        raise HTTPException(404, "Photo not found.")
+    try:
+        target = storage.local_path(path)
+    except ValueError:
+        raise HTTPException(404, "Photo not found.") from None
+    if not target.is_file():
+        raise HTTPException(404, "Photo not found.")
+    return FileResponse(target, media_type="image/jpeg")
+
+

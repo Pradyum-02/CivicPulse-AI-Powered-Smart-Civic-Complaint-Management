@@ -1,0 +1,59 @@
+# Environment credentials
+.env
+.env.*
+!.env.example
+
+# Local runtime, database, and uploaded data
+.runtime/
+**/postgres-data/
+**/pgdata/
+**/local-storage/
+**/uploads/
+**/media/
+supabase/.temp/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Node and build output
+node_modules/
+dist/
+build/
+out/
+
+# Browser test artifacts
+playwright-report/
+test-results/
+blob-report/
+
+# Model weights and caches
+.cache/
+.huggingface/
+.model-cache/
+*.onnx
+*.pt
+*.pth
+*.safetensors
+
+# Temporary files and logs
+*.log
+*.tmp
+*.temp
+*.part
+*.swp
+*.swo
+
+# IDE-specific files (keep shared VS Code settings)
+.idea/
+.vs/
+*.suo
+*.user
+.vscode/.ropeproject/

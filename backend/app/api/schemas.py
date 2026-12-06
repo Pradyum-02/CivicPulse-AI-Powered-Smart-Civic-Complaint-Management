@@ -1,0 +1,35 @@
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import Depends
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from app.core.security import actor
+
+User = Annotated[dict, Depends(actor)]
+LoginId = Annotated[str, StringConstraints(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_.@-]{2,63}$")]
+TrackingCode = Annotated[str, StringConstraints(pattern=r"(?i)^CP-[A-Z0-9-]{6,40}$")]
+Action = Literal["start", "approve", "return", "reject", "confirm", "reopen", "cancel"]
+
+
+class Login(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    login_id: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class Register(Login):
+    login_id: LoginId
+    password: str = Field(min_length=10, max_length=128)
+    name: str = Field(min_length=2, max_length=100)
+
+
+class ActionInput(BaseModel):
+    note: str | None = Field(default=None, max_length=1000)
+    rating: int | None = Field(default=None, ge=1, le=5)
+
+
+class AssignmentInput(BaseModel):
+    worker_id: UUID
+
+

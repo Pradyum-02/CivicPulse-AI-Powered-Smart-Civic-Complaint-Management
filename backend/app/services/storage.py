@@ -1,0 +1,86 @@
+import hashlib
+import hmac
+import logging
+import time
+from pathlib import PurePosixPath
+from urllib.parse import quote
+
+import httpx
+from fastapi import HTTPException
+
+from app.core.config import settings
+
+log = logging.getLogger(__name__)
+
+
+def validate_path(path):
+    relative = PurePosixPath(path)
+    if (not path.startswith(settings().storage_prefix) or ".." in relative.parts
+            or "\\" in path or str(relative) != path):
+        raise ValueError("Invalid CivicPulse object path")
+
+
+def local_path(path):
+    validate_path(path)
+    return settings().runtime_dir / "media" / path
+
+
+def remote(method, endpoint, **kwargs):
+    cfg = settings()
+    secret = cfg.supabase_secret_key.get_secret_value()
+    headers = {"apikey": secret}
+    if not secret.startswith("sb_secret_"):
+        headers["Authorization"] = f"Bearer {secret}"
+    headers.update(kwargs.pop("headers", {}))
+    try:
+        response = httpx.request(method, f"{cfg.supabase_url.rstrip('/')}/storage/v1/{endpoint}",
+                                 headers=headers, timeout=12, **kwargs)
+        response.raise_for_status()
+        return response
+    except httpx.HTTPError:
+        log.warning("Supabase Storage operation failed (%s)", method)
+        raise HTTPException(503, "Image storage is temporarily unavailable.") from None
+
+
+def upload(path, content):
+    validate_path(path)
+    cfg = settings()
+    if cfg.run_mode == "hosted":
+        remote("POST", f"object/{cfg.supabase_storage_bucket}/{quote(path)}",
+               content=content, headers={"Content-Type": "image/jpeg", "x-upsert": "false"})
+        return
+    target = local_path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open("xb") as out:
+        out.write(content)
+
+
+def cleanup(path):
+    try:
+        validate_path(path)
+        cfg = settings()
+        if cfg.run_mode == "hosted":
+            remote("DELETE", f"object/{cfg.supabase_storage_bucket}", json={"prefixes": [path]})
+        else:
+            local_path(path).unlink(missing_ok=True)
+    except (HTTPException, OSError, ValueError):
+        log.warning("A failed CivicPulse upload could not be cleaned up")
+
+
+def local_signature(path, expires):
+    key = settings().jwt_secret.get_secret_value().encode()
+    return hmac.new(key, f"media:{expires}:{path}".encode(), hashlib.sha256).hexdigest()
+
+
+def signed(path):
+    validate_path(path)
+    cfg = settings()
+    if cfg.run_mode == "hosted":
+        response = remote("POST", f"object/sign/{cfg.supabase_storage_bucket}/{quote(path)}",
+                          json={"expiresIn": 300})
+        suffix = response.json().get("signedURL", "")
+        if not suffix.startswith("/object/sign/"):
+            raise HTTPException(503, "Image storage did not return a signed link.")
+        return f"{cfg.supabase_url.rstrip('/')}/storage/v1{suffix}"
+    expires = int(time.time()) + 300
+    return f"/api/local-media/{quote(path)}?expires={expires}&signature={local_signature(path, expires)}"
