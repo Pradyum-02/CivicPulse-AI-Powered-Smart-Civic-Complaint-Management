@@ -1,120 +1,996 @@
-# CivicPulse
 
-**Smart Civic Issue Reporting & Resolution System**
+<div align="center">
 
-CivicPulse lets guests and registered citizens report an issue from a phone. Image checks run locally before intake. Eligible workers receive assignments and submit repair photos for automatic verification. The original reporter confirms the repair or reopens the complaint. Administrators monitor queues, capacity, overdue work and legacy exceptions.
+<img src="https://capsule-render.vercel.app/api?type=waving&amp;color=0:064E3B,50:059669,100:34D399&amp;height=230&amp;section=header&amp;text=CivicPulse&amp;fontSize=80&amp;fontColor=FFFFFF&amp;animation=fadeIn&amp;fontAlignY=38&amp;desc=AI-Powered%20Smart%20Civic%20Complaint%20Management&amp;descAlignY=60&amp;descSize=17" width="100%" alt="CivicPulse Banner"/>
 
-## Run on Windows
+<a href="#-getting-started">
+  <img src="https://img.shields.io/badge/GET_STARTED-059669?style=for-the-badge&logo=rocket&logoColor=white"/>
+</a>
+<a href="#-system-architecture">
+  <img src="https://img.shields.io/badge/ARCHITECTURE-064E3B?style=for-the-badge&logo=diagramsdotnet&logoColor=white"/>
+</a>
+<a href="#-testing--quality-assurance">
+  <img src="https://img.shields.io/badge/TESTING-047857?style=for-the-badge&logo=checkmarx&logoColor=white"/>
+</a>
 
-Install Python 3.11 x64, Node.js 22 or later and Google Chrome. Run the following from the CivicPulse directory.
+<br/><br/>
+
+<img src="https://readme-typing-svg.demolab.com?font=Inter&weight=600&size=19&pause=1500&color=10B981&center=true&vCenter=true&width=650&lines=Report.+Resolve.+Transform.;Smarter+Communities.+Better+Governance.;AI-Powered+Civic+Issue+Management.;Technology+for+a+Better+Tomorrow." alt="CivicPulse Tagline"/>
+
+<br/>
+
+![React](https://img.shields.io/badge/React-20232A?style=flat-square&logo=react&logoColor=61DAFB)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-181818?style=flat-square&logo=supabase&logoColor=3FCF8E)
+![ONNX](https://img.shields.io/badge/ONNX-005CED?style=flat-square&logo=onnx&logoColor=white)
+![PostGIS](https://img.shields.io/badge/PostGIS-336791?style=flat-square&logo=postgresql&logoColor=white)
+![Windows](https://img.shields.io/badge/Windows-Supported-0078D4?style=flat-square&logo=windows&logoColor=white)
+
+<br/>
+
+**Bridging the gap between citizens and civic authorities through intelligent technology.**
+
+A mobile-first civic issue management platform designed to simplify public complaint reporting, automate departmental routing, and provide transparent, evidence-driven resolution.
+
+</div>
+
+---
+
+## 📑 Table of Contents
+
+- [Overview](#-overview)
+- [The Problem](#-the-problem)
+- [Our Solution](#-our-solution)
+- [Key Features](#-key-features)
+- [User Workspaces](#-user-workspaces)
+- [Complaint Lifecycle](#-complaint-lifecycle)
+- [System Architecture](#-system-architecture)
+- [Technology Stack](#-technology-stack)
+- [Artificial Intelligence](#-artificial-intelligence)
+- [Database & Security](#-database--security)
+- [Getting Started](#-getting-started)
+- [Demonstration Accounts](#-demonstration-accounts)
+- [Application Routes](#-application-routes)
+- [Project Structure](#-project-structure)
+- [Testing & Quality Assurance](#-testing--quality-assurance)
+- [Documentation](#-documentation)
+- [Acknowledgements & Attribution](#-acknowledgements--attribution)
+
+---
+
+## 🌍 Overview
+
+**CivicPulse** is an intelligent civic issue reporting and resolution platform that connects citizens, municipal workers, and administrators through a centralized digital ecosystem.
+
+Citizens can report civic issues directly from their phones using photographic evidence and geographical coordinates. Complaints are routed to eligible workers, repairs are reviewed by administrators, and the original complainant can confirm or reopen the resolution.
+
+The platform combines modern web technologies, geospatial intelligence, private evidence storage, and local AI inference to create a transparent and accountable civic management experience.
+
+> **Our vision:** Make civic issue reporting as simple as taking a photograph, while making resolution transparent, accountable, and accessible.
+
+---
+
+## 🚧 The Problem
+
+Traditional civic complaint management systems often face several challenges.
+
+| Challenge | Impact |
+| :--- | :--- |
+| 📋 Manual complaint registration | Time-consuming reporting process |
+| 🔀 Incorrect departmental routing | Delayed complaint resolution |
+| 📍 Inaccurate location information | Difficulty locating reported issues |
+| 🔍 Limited complaint transparency | Citizens cannot track progress effectively |
+| 📷 Unverified repair evidence | Reduced accountability |
+| 🔒 Exposed personal information | Privacy and security concerns |
+| 🏢 Fragmented communication | Poor coordination between departments |
+
+---
+
+## 💡 Our Solution
+
+CivicPulse brings the entire complaint lifecycle into one unified platform.
+
+<div align="center">
+
+```mermaid
+flowchart LR
+    A["📱 Report"] --> B["🧠 Classify"]
+    B --> C["📍 Route"]
+    C --> D["🛠️ Repair"]
+    D --> E["🔍 Review"]
+    E --> F["✅ Confirm"]
+
+    style A fill:#064e3b,color:#fff,stroke:#10b981
+    style B fill:#065f46,color:#fff,stroke:#10b981
+    style C fill:#047857,color:#fff,stroke:#10b981
+    style D fill:#059669,color:#fff,stroke:#10b981
+    style E fill:#047857,color:#fff,stroke:#10b981
+    style F fill:#064e3b,color:#fff,stroke:#10b981
+```
+
+**One platform. One complaint lifecycle. Complete accountability.**
+
+</div>
+
+---
+
+## ✨ Key Features
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 📱 Effortless Reporting
+
+- Guest complaint submission
+- Registered citizen accounts
+- Mobile-first interface
+- Photographic evidence
+- Optional issue description
+- Interactive location selection
+
+</td>
+<td width="50%" valign="top">
+
+### 🧠 Intelligent Classification
+
+- Local AI image classifier
+- CLIP ViT-B/32 architecture
+- ONNX-based CPU inference
+- Image-based classification
+- No paid AI API dependency
+- Checksum-verified model assets
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### 📍 Geospatial Routing
+
+- PostgreSQL with PostGIS
+- Ward-based jurisdiction matching
+- Browser geolocation
+- Manual coordinate selection
+- OpenStreetMap integration
+- Department-based worker eligibility
+
+</td>
+<td width="50%" valign="top">
+
+### ⚙️ Complaint Management
+
+- Departmental complaint queues
+- Worker assignment
+- Capacity-aware routing
+- Complaint status timeline
+- Administrative oversight
+- Repair evidence review
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### 🔎 Transparent Tracking
+
+- Unique complaint tracking numbers
+- Public complaint status
+- Department visibility
+- Before-and-after photographs
+- Citizen resolution confirmation
+- Complaint reopening
+
+</td>
+<td width="50%" valign="top">
+
+### 🛡️ Secure Infrastructure
+
+- Role-based access control
+- Private image storage
+- Expiring evidence links
+- TLS database connections
+- Dedicated database runtime role
+- Environment-based secret management
+
+</td>
+</tr>
+</table>
+
+---
+
+## 👥 User Workspaces
+
+CivicPulse provides dedicated experiences for four types of users.
+
+| Workspace | Access | Responsibilities |
+| :--- | :--- | :--- |
+| 👤 **Guest** | No account required | Report issues, track complaints and confirm resolutions |
+| 🏠 **Citizen** | Registered account | Submit complaints and manage personal reports |
+| 🛠️ **Worker** | Authorized staff account | Receive assignments, perform repairs and submit evidence |
+| 🛡️ **Administrator** | Privileged account | Oversee complaints, review repair evidence and manage resolution workflows |
+
+### 👤 Guest & Citizen Portal
+
+Designed to make civic reporting accessible without unnecessary complexity.
+
+- Submit issues using a smartphone.
+- Upload photographic evidence.
+- Select the exact complaint location.
+- Track complaint progress.
+- Review repair evidence after approval.
+- Confirm or reopen a complaint.
+
+### 🛠️ Worker Portal
+
+A dedicated operational workspace for municipal workers.
+
+- Receive eligible complaint assignments.
+- Access department-specific complaints.
+- Review reported issue information.
+- Perform assigned repair work.
+- Submit resolution evidence.
+- Update complaint progress.
+
+### 🛡️ Administrator Portal
+
+A centralized workspace for administrative oversight.
+
+- Monitor civic complaints.
+- Review complaint and assignment information.
+- Oversee departmental operations.
+- Review submitted repair evidence.
+- Approve completed repair work.
+- Maintain resolution accountability.
+
+---
+
+## 🔄 Complaint Lifecycle
+
+```mermaid
+flowchart TD
+    A["👤 Guest / Citizen"] --> B["Submit Complaint"]
+    B --> C["Upload Image & Select Location"]
+    C --> D["Local AI Classification"]
+    D --> E["Department & Ward Matching"]
+    E --> F["Eligible Worker Assignment"]
+    F --> G["Repair Work"]
+    G --> H["Submit Repair Evidence"]
+    H --> I{"Administrator Review"}
+    I -->|Needs Correction| G
+    I -->|Approved| J["Citizen Reviews Resolution"]
+    J --> K{"Resolution Accepted?"}
+    K -->|Yes| L["✅ Complaint Closed"]
+    K -->|No| M["🔄 Complaint Reopened"]
+    M --> E
+
+    style A fill:#064e3b,color:#fff,stroke:#10b981
+    style D fill:#047857,color:#fff,stroke:#10b981
+    style I fill:#d97706,color:#fff,stroke:#f59e0b
+    style K fill:#d97706,color:#fff,stroke:#f59e0b
+    style L fill:#059669,color:#fff,stroke:#34d399
+    style M fill:#b45309,color:#fff,stroke:#f59e0b
+```
+
+### Guest Tracking & Resolution
+
+After successfully submitting a complaint, guests receive:
+
+| Identifier | Purpose |
+| :--- | :--- |
+| 🔎 **Tracking Number** | View public complaint progress |
+| 🔐 **Private Confirmation Key** | Access protected repair evidence and confirm or reopen the complaint |
+
+> [!IMPORTANT]
+> The private confirmation key must be kept secure. It provides access to protected complaint resolution actions.
+
+---
+
+## 🏗️ System Architecture
+
+CivicPulse follows a modular, layered architecture that separates the presentation layer, application services, AI inference, authentication, and persistent storage.
+
+```mermaid
+flowchart TB
+    subgraph CLIENT["🌐 Presentation Layer"]
+        G["Guest Portal"]
+        C["Citizen Portal"]
+        W["Worker Portal"]
+        A["Admin Portal"]
+    end
+
+    subgraph FRONTEND["⚛️ Frontend"]
+        R["React + Vite"]
+        P["API Client / Vite Proxy"]
+        R --> P
+    end
+
+    subgraph BACKEND["⚡ Application Layer"]
+        API["FastAPI"]
+        AUTH["Authentication & Sessions"]
+        CS["Complaint Services"]
+        RT["Routing & Assignment"]
+        RS["Resolution Services"]
+
+        API --> AUTH
+        API --> CS
+        API --> RT
+        API --> RS
+    end
+
+    subgraph AI["🧠 Intelligence Layer"]
+        CLIP["CLIP ViT-B/32"]
+        ONNX["ONNX CPU Inference"]
+        CLIP --> ONNX
+    end
+
+    subgraph DATA["🗄️ Data & Storage Layer"]
+        PG["PostgreSQL"]
+        GIS["PostGIS"]
+        ST["Private Image Storage"]
+        SA["Supabase Auth"]
+        PG --- GIS
+    end
+
+    G --> R
+    C --> R
+    W --> R
+    A --> R
+    P --> API
+
+    CS --> CLIP
+    CS --> PG
+    CS --> ST
+    RT --> GIS
+    RT --> PG
+    RS --> PG
+    RS --> ST
+    AUTH --> SA
+    AUTH --> PG
+
+    style FRONTEND fill:#064e3b,color:#fff,stroke:#10b981
+    style BACKEND fill:#064e3b,color:#fff,stroke:#10b981
+    style AI fill:#065f46,color:#fff,stroke:#34d399
+    style DATA fill:#064e3b,color:#fff,stroke:#10b981
+```
+
+### Architectural Principles
+
+| Principle | Implementation |
+| :--- | :--- |
+| Modularity | Independent frontend, backend and inference layers |
+| Security | Role-based authorization and private evidence storage |
+| Portability | Hosted and explicit local deployment profiles |
+| Maintainability | Version-controlled database migrations |
+| Cost efficiency | Local CPU-based AI inference |
+| Accountability | Complaint status and repair review workflows |
+| Privacy | Restricted database roles and protected image access |
+
+---
+
+## 🛠️ Technology Stack
+
+<div align="center">
+
+### Frontend
+
+<img src="https://skillicons.dev/icons?i=react,vite,js,html,css&theme=dark" alt="Frontend Technologies"/>
+
+### Backend & Database
+
+<img src="https://skillicons.dev/icons?i=python,fastapi,postgres,supabase&theme=dark" alt="Backend Technologies"/>
+
+### Development & Tooling
+
+<img src="https://skillicons.dev/icons?i=git,github,vscode,powershell,npm&theme=dark" alt="Development Tools"/>
+
+</div>
+
+<br/>
+
+| Layer | Technology | Purpose |
+| :--- | :--- | :--- |
+| Frontend | React | Interactive user interfaces |
+| Build Tool | Vite | Frontend development and builds |
+| Backend | FastAPI | REST API and application logic |
+| Language | Python 3.11 | Backend and AI services |
+| Database | PostgreSQL | Persistent application data |
+| Geospatial Engine | PostGIS | Geographic and jurisdiction matching |
+| Authentication | Supabase Auth | Hosted staff authentication |
+| Hosted Storage | Supabase Storage | Private complaint photographs |
+| AI Model | CLIP ViT-B/32 | Image classification |
+| AI Runtime | ONNX | Local CPU inference |
+| Maps | OpenStreetMap | Interactive geographic selection |
+| Browser Testing | Playwright | End-to-end workflow testing |
+| Backend Testing | Pytest | Automated backend testing |
+| Automation | PowerShell | Installation and service management |
+
+---
+
+## 🧠 Artificial Intelligence
+
+CivicPulse incorporates local image classification using the CLIP ViT-B/32 model.
+
+Unlike solutions that depend entirely on commercial AI services, CivicPulse performs model inference locally on the CPU.
+
+<div align="center">
+
+![Model](https://img.shields.io/badge/Model-CLIP_ViT--B%2F32-059669?style=for-the-badge)
+![Runtime](https://img.shields.io/badge/Runtime-ONNX-005CED?style=for-the-badge)
+![Inference](https://img.shields.io/badge/Inference-Local_CPU-064E3B?style=for-the-badge)
+![AI API](https://img.shields.io/badge/Paid_AI_API-Not_Required-10B981?style=for-the-badge)
+
+</div>
+
+### AI Processing Pipeline
+
+```mermaid
+flowchart LR
+    A["📷 Input Image"] --> B["Preprocessing"]
+    B --> C["CLIP Model"]
+    C --> D["ONNX Inference"]
+    D --> E["Classification"]
+    E --> F["Complaint Services"]
+
+    style A fill:#064e3b,color:#fff
+    style C fill:#047857,color:#fff
+    style D fill:#047857,color:#fff
+    style F fill:#064e3b,color:#fff
+```
+
+### Model Characteristics
+
+- Open-source model with an MIT license.
+- Local CPU-based execution.
+- No commercial AI API key required.
+- Pinned model assets.
+- SHA-256 checksum verification during setup.
+- Integrated into the application backend.
+
+> [!NOTE]
+> AI classification assists the complaint management workflow. Model predictions may be incorrect, particularly for ambiguous or low-quality photographs. Administrative repair review and citizen confirmation remain important accountability mechanisms.
+
+**Model repository:** [Xenova/clip-vit-base-patch32](https://huggingface.co/Xenova/clip-vit-base-patch32)
+
+---
+
+## 🗄️ Database & Security
+
+CivicPulse uses PostgreSQL as its primary database and PostGIS for spatial operations.
+
+### 🔐 Security Architecture
+
+| Security Mechanism | Purpose |
+| :--- | :--- |
+| Role-based authorization | Restrict workspace and application access |
+| Supabase Auth | Verify hosted staff identities |
+| Application UUID mapping | Associate authenticated users with application roles |
+| Dedicated PostgreSQL role | Restrict runtime database privileges |
+| Row-level policies | Control application data access |
+| TLS database connections | Protect hosted database communication |
+| Private storage bucket | Prevent unrestricted image access |
+| Expiring image links | Restrict temporary evidence access |
+| Private confirmation keys | Protect guest resolution actions |
+| Ignored environment files | Prevent accidental secret exposure |
+| SHA-256 verification | Validate downloaded AI model assets |
+
+### Database Runtime Role
+
+The hosted deployment uses a dedicated PostgreSQL login:
+
+```text
+civicpulse_app
+```
+
+Its privileges are restricted to CivicPulse application tables and the schema access necessary for PostGIS.
+
+The runtime-role migration creates the role without login access. A database operator must configure its login credentials separately.
+
+### Private Image Storage
+
+```text
+complaint-images
+```
+
+Complaint photographs and repair evidence are stored privately rather than exposed through a public storage bucket.
+
+### Deployment Profiles
+
+| Capability | Hosted Profile | Local Profile |
+| :--- | :--- | :--- |
+| Database | Supabase PostgreSQL | Loopback PostgreSQL |
+| Spatial operations | PostGIS | PostGIS |
+| Staff authentication | Supabase Auth | App-managed accounts |
+| Image storage | Private Supabase bucket | Private local storage |
+| AI inference | Local CPU | Local CPU |
+| Environment | `backend/.env` | `.runtime/local.env` |
+
+> [!CAUTION]
+> Never commit database credentials, signing secrets, private Supabase keys, demonstration passwords, or generated runtime environment files to GitHub.
+
+---
+
+## 🚀 Getting Started
+
+### 01 — Prerequisites
+
+Ensure the following software is installed before running CivicPulse.
+
+| Requirement | Version / Details |
+| :--- | :--- |
+| 🐍 Python | 3.11 x64 |
+| 🟢 Node.js | 22 or later |
+| 🌐 Google Chrome | Installed |
+| 🪟 Windows | PowerShell environment |
+| 🔀 Git | Windows x64, required for initial local provisioning |
+| ☁️ Supabase | Configured project for hosted deployment |
+
+---
+
+### 02 — Initial Setup
+
+Open PowerShell from the CivicPulse root directory.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\setup.ps1
 ```
 
-The default startup uses hosted Supabase. The ignored `backend/.env` supplies the project's `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY`. Schema defaults and placeholder values are in `backend/.env.example`; replace the Supabase URL and provide the project's private connection details locally. Setup generates the application signing secret when it creates this file.
+The default setup uses the hosted Supabase deployment profile.
 
-Copy the PostgreSQL connection string from the Supabase **Connect** dialog. Choose the official **Session pooler** connection there if your network requires IPv4. The hosted preflight requires SSL, verifies the private `complaint-images` bucket and checks the Auth endpoint. [Supabase PostgreSQL connection guide](https://supabase.com/docs/guides/database/connecting-to-postgres)
+---
 
-The configured deployment uses a dedicated `civicpulse_app` PostgreSQL login over TLS. Its grants and row policies are confined to CivicPulse's application tables, with the schema usage needed for PostGIS. The runtime-role migration creates the role without login access so a database operator can set its password separately. Startup checks the requested profile at FastAPI and through the Vite API proxy.
+### 03 — Environment Configuration
 
-To provision or verify the hosted demonstration administrator, set `DEMO_ADMIN_PASSWORD` for the script process or enter the requested password at the hidden prompt. The target sign-in email is `admin@gmail.com`. The script requires the designated hosted project in development mode. Its linked application row grants the administrator role.
+Configure the ignored environment file:
+
+```text
+backend/.env
+```
+
+The required hosted connection variables are:
+
+```dotenv
+DATABASE_URL=
+SUPABASE_URL=
+SUPABASE_PUBLISHABLE_KEY=
+SUPABASE_SECRET_KEY=
+```
+
+Use the supplied environment template as a reference:
+
+```text
+backend/.env.example
+```
+
+Replace the placeholder values with the credentials from your designated Supabase project.
+
+The setup process generates the application signing secret when creating the environment file.
+
+#### Hosted Database Connection
+
+1. Open your Supabase project.
+2. Navigate to the **Connect** dialog.
+3. Copy the appropriate PostgreSQL connection string.
+4. Use the official **Session pooler** when IPv4 compatibility is required.
+5. Configure the private `complaint-images` bucket.
+
+The hosted preflight verifies:
+
+- SSL database connectivity.
+- Private image bucket availability.
+- Supabase Auth endpoint connectivity.
+- Selected application environment.
+
+📖 [Supabase PostgreSQL Connection Guide](https://supabase.com/docs/guides/database/connecting-to-postgres)
+
+---
+
+### 04 — Provision Hosted Administrator
+
+Provision or verify the demonstration administrator using:
 
 ```powershell
 .\.venv\Scripts\python.exe .\scripts\provision_admin.py
+```
+
+Provide `DEMO_ADMIN_PASSWORD` privately to the script process or use the hidden interactive password prompt.
+
+The designated administrator account is:
+
+```text
+admin@gmail.com
+```
+
+The provisioning script requires the designated hosted project in development mode.
+
+The administrator's linked application record grants the appropriate role.
+
+---
+
+### 05 — Start CivicPulse
+
+```powershell
 powershell -ExecutionPolicy Bypass -File .\start.ps1
 ```
 
-To add the labeled demonstration complaints, use a database operator connection with the seed privileges, set `DEMO_PASSWORD` privately, then run `..\.venv\Scripts\python.exe -m app.seed` from `backend`. Use `GUEST_DEMO_MODE=true` in a development environment to route test guests to the demo wards and demo workers. The seed uses the real linked Supabase administrator for hosted review history. `--reset-passwords` affects the app-managed demo accounts.
+The startup process checks the selected environment, launches project services, opens Google Chrome and prints the actual application URLs.
 
-### Hosted staff sign-in
+<div align="center">
 
-Use the credentials supplied for your hosted Supabase Auth account. CivicPulse verifies the login on the server and uses the role of the matching application UUID.
+### 🎉 You're ready to go!
 
-| Hosted account | Workspace | Department |
-| --- | --- | --- |
-| `admin@gmail.com` | Administrator | All departments |
-| `officer@gmail.com` | Worker | Public Works |
-| `worker@gmail.com` | Worker | Solid Waste Management |
+<a href="http://localhost:5173">
+<img src="https://img.shields.io/badge/OPEN_CIVICPULSE-059669?style=for-the-badge&logo=googlechrome&logoColor=white"/>
+</a>
+<a href="http://localhost:8000/docs">
+<img src="https://img.shields.io/badge/API_DOCUMENTATION-064E3B?style=for-the-badge&logo=swagger&logoColor=white"/>
+</a>
 
-Use `/login` for any of these accounts or `/admin/login` for administrator sign-in. CivicPulse opens the workspace for the verified role. Ordinary citizen registration and CivicPulse login IDs continue to use the existing password flow. Hosted demo worker accounts receive demo complaints within their configured jurisdiction.
+</div>
 
-### Local development profile
+---
 
-The explicit local profile uses the project's loopback PostgreSQL/PostGIS cluster and private, expiring local image links. Initial local provisioning also needs Git for Windows x64.
+### 💻 Alternative: Local Development
+
+To use the explicit local PostgreSQL/PostGIS profile instead of hosted Supabase:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\setup.ps1 -Local
+```
+
+```powershell
 powershell -ExecutionPolicy Bypass -File .\start.ps1 -Local
 ```
 
-Startup checks the selected environment, opens Chrome and prints the actual URLs. Run `powershell -ExecutionPolicy Bypass -File .\stop.ps1` to stop project services. Canonical scripts live in `scripts/` and the root commands forward to them.
+The local profile uses:
 
-| Service | Default address |
-| --- | --- |
-| Public home | http://localhost:5173 |
-| Guest report | http://localhost:5173/report |
-| Public tracking | http://localhost:5173/track |
-| Administrator login | http://localhost:5173/admin/login |
-| General sign-in | http://localhost:5173/login |
-| Worker workspace | http://localhost:5173/worker |
-| Citizen workspace | http://localhost:5173/citizen |
-| Backend | http://localhost:8000 |
-| API docs | http://localhost:8000/docs |
+- Loopback PostgreSQL database.
+- PostGIS spatial operations.
+- Local demonstration accounts.
+- Private, expiring local image links.
+- Local AI model inference.
 
-### Local demonstration accounts
+### ⏹️ Stop Application Services
 
-These logins belong to the local database. Their shared password is generated during local database setup and stored in the ignored `.runtime/local.env`; keep that file private.
+```powershell
+powershell -ExecutionPolicy Bypass -File .\stop.ps1
+```
+
+Canonical startup scripts are located in `scripts/`. Root-level commands forward to these scripts.
+
+---
+
+## 🔑 Demonstration Accounts
+
+### ☁️ Hosted Staff Accounts
+
+Use the credentials configured for the corresponding Supabase Auth accounts.
+
+| Role | Email | Department |
+| :--- | :--- | :--- |
+| 🛡️ Administrator | `admin@gmail.com` | All departments |
+| 🛠️ Officer | `officer@gmail.com` | Public Works |
+| 🧹 Worker | `worker@gmail.com` | Solid Waste Management |
+
+Hosted staff can use `/login`. Administrators can also use `/admin/login`.
+
+CivicPulse verifies the authenticated identity and opens the workspace associated with the matching application UUID and role.
+
+Ordinary citizen registration and application-managed login IDs continue to use the existing password flow.
+
+---
+
+### 💻 Local Demonstration Accounts
 
 | Role | Login ID |
-| --- | --- |
-| Administrator | `demo-admin` |
-| Citizen | `demo-citizen`, `demo-citizen-2` |
-| Workers | `demo-waste`, `demo-roads`, `demo-water`, `demo-drainage` |
+| :--- | :--- |
+| 🛡️ Administrator | `demo-admin` |
+| 👤 Citizen | `demo-citizen` |
+| 👤 Citizen | `demo-citizen-2` |
+| 🧹 Waste Worker | `demo-waste` |
+| 🛣️ Road Worker | `demo-roads` |
+| 💧 Water Worker | `demo-water` |
+| 🚰 Drainage Worker | `demo-drainage` |
 
-The local seed includes two synthetic wards, 12 synthetic complaints and four waste collection records. Coordinates **12.9512, 77.5563** fall within the Central Demo Ward. A garbage report there can route to `demo-waste` while that worker has capacity.
+The shared local demonstration password is generated during setup and stored privately in:
 
-## Reporting and resolution
+```text
+.runtime/local.env
+```
 
-Choose **Report an Issue**, upload a clear photo, choose a category and select a location by map, coordinates or geolocation. A guest enters a name and mobile number. A signed-in citizen's name and saved mobile number are prefilled. An older account can save its mobile number with its first submission. The description is optional.
+> [!WARNING]
+> Demonstration accounts and demonstration routing must not be enabled unintentionally in a production environment.
 
-Save the guest tracking number and the separate private confirmation key from the receipt. The public timeline shows progress. The key unlocks the original photo and, once a repair is verified, the after-photo and the confirmation controls. Earlier tracking codes and keys continue to work. Linked duplicates have their own tracking number and follow the original complaint’s progress.
+### 🌱 Demonstration Dataset
 
-Workers submit an after-photo from their own assignment. The automated checks compare scene features and look for evidence that the specific issue has cleared. A verified photo goes to citizen confirmation. A failed check keeps the complaint open and asks for a clearer photo showing the original surroundings. An administrator can recheck legacy repairs, approve a legacy exception with an audit note or return it for new evidence.
+The local database seed includes:
 
-Routing matches scope, department, ward and active workload. An unmapped ordinary complaint waits for an administrator to address the coverage gap. In a demo-only deployment with no mapped demo wards, the existing wardless demo workers can receive demo complaints in their own department.
+<div align="center">
 
-## Project structure and tests
+| 🗺️ Synthetic Wards | 📋 Synthetic Complaints | 🧹 Waste Collection Records |
+| :---: | :---: | :---: |
+| **2** | **12** | **4** |
 
-- `frontend/src` contains pages, shared components, the portal layout and the API client. Playwright runs the registered, guest and mobile browser flows in `frontend/tests`.
-- `backend/app` contains API routes, configuration, database and session code, complaint and Auth services, and local inference.
-- `supabase/migrations` contains the versioned schema. `scripts` contains Windows startup, model setup, administrator provisioning and browser result verification.
-- `docs` contains the database architecture and test report. The evaluation script downloads attributed fixtures into the ignored runtime directory. [Database architecture](docs/DATABASE_ARCHITECTURE.md) · [Test report](docs/TEST_REPORT.md)
+</div>
 
-Run tests after starting the local profile.
+#### Example Demonstration Location
+
+```text
+Latitude:  12.9512
+Longitude: 77.5563
+Ward:      Central Demo Ward
+```
+
+A garbage complaint submitted at this location can be routed to `demo-waste` while the worker has available capacity.
+
+### Hosted Demonstration Seeding
+
+Use a database operator connection with the required seed privileges.
+
+Set `DEMO_PASSWORD` privately, then execute:
+
+```powershell
+Push-Location backend
+..\.venv\Scripts\python.exe -m app.seed
+Pop-Location
+```
+
+For development-only guest demonstration routing:
+
+```dotenv
+GUEST_DEMO_MODE=true
+```
+
+The seed uses the real linked Supabase administrator for hosted review history.
+
+The `--reset-passwords` option affects app-managed demonstration accounts.
+
+---
+
+## 🌐 Application Routes
+
+The following URLs represent the default local service addresses.
+
+| Service | Endpoint |
+| :--- | :--- |
+| 🏠 Public Homepage | [localhost:5173](http://localhost:5173) |
+| 📝 Guest Reporting | [localhost:5173/report](http://localhost:5173/report) |
+| 🔍 Complaint Tracking | [localhost:5173/track](http://localhost:5173/track) |
+| 🔑 General Sign-in | [localhost:5173/login](http://localhost:5173/login) |
+| 🛡️ Administrator Login | [localhost:5173/admin/login](http://localhost:5173/admin/login) |
+| 🛠️ Worker Workspace | [localhost:5173/worker](http://localhost:5173/worker) |
+| 👤 Citizen Workspace | [localhost:5173/citizen](http://localhost:5173/citizen) |
+| ⚡ Backend API | [localhost:8000](http://localhost:8000) |
+| 📚 Swagger API Documentation | [localhost:8000/docs](http://localhost:8000/docs) |
+
+> [!TIP]
+> Startup prints the actual URLs for the selected environment. Use those addresses if they differ from the defaults.
+
+---
+
+## 📁 Project Structure
+
+```text
+CivicPulse/
+│
+├── frontend/                     # React frontend
+│   ├── src/                      # UI, layouts and API client
+│   └── tests/                    # Playwright browser tests
+│
+├── backend/                      # FastAPI backend
+│   ├── app/                      # API and application services
+│   ├── tests/                    # Backend test suites
+│   ├── .env.example              # Environment configuration template
+│   └── .env                      # Private environment configuration
+│
+├── supabase/
+│   └── migrations/               # Version-controlled database schema
+│
+├── scripts/                      # Operational automation
+│   ├── provision_admin.py        # Hosted administrator provisioning
+│   └── verify_browser_qa.py      # Browser result verification
+│
+├── docs/
+│   ├── DATABASE_ARCHITECTURE.md
+│   └── TEST_REPORT.md
+│
+├── .vscode/
+│   └── settings.json             # Development environment settings
+│
+├── .runtime/                     # Generated private runtime files
+├── .venv/                        # Python virtual environment
+│
+├── setup.ps1                     # Installation entry point
+├── start.ps1                     # Application startup
+├── stop.ps1                      # Application shutdown
+├── LICENSE-CLIP.txt              # CLIP model license
+└── README.md                     # Project documentation
+```
+
+Generated runtime directories and private environment files are excluded from source control or the configured project Explorer, as appropriate.
+
+---
+
+## 🧪 Testing & Quality Assurance
+
+CivicPulse includes automated backend tests, frontend validation, browser workflow tests and database-level verification.
+
+<div align="center">
+
+![Pytest](https://img.shields.io/badge/Pytest-Backend_Testing-0A9EDC?style=for-the-badge&logo=pytest&logoColor=white)
+![Playwright](https://img.shields.io/badge/Playwright-E2E_Testing-2EAD33?style=for-the-badge&logo=playwright&logoColor=white)
+![ESLint](https://img.shields.io/badge/ESLint-Code_Quality-4B32C3?style=for-the-badge&logo=eslint&logoColor=white)
+
+</div>
+
+### Testing Strategy
+
+| Test Layer | Coverage Area |
+| :--- | :--- |
+| Backend testing | Application services and backend functionality |
+| Frontend linting | Static code quality |
+| Production build | Frontend compilation |
+| End-to-end testing | Guest, registered citizen and mobile browser workflows |
+| Database verification | Persistence of completed browser test records |
+| Hosted testing | Configured Supabase integration |
+| Role testing | Hosted authentication and application role mapping |
+
+### 01 — Select Local Test Environment
+
+Start the local development profile before executing the test suites.
 
 ```powershell
 $env:CIVICPULSE_ENV_FILE = (Resolve-Path .runtime\local.env).Path
-.\.venv\Scripts\python.exe .\scripts\evaluate_evidence.py --prepare-only
+```
+
+### 02 — Backend Tests
+
+```powershell
 Push-Location backend
 ..\.venv\Scripts\python.exe -m pytest -q
 Pop-Location
+```
+
+### 03 — Frontend Validation
+
+```powershell
 Push-Location frontend
 npm.cmd run lint
 npm.cmd run build
+Pop-Location
+```
+
+### 04 — End-to-End Browser Tests
+
+```powershell
+Push-Location frontend
 npm.cmd run test:e2e
 Pop-Location
+```
+
+### 05 — Database Verification
+
+```powershell
 .\.venv\Scripts\python.exe .\scripts\verify_browser_qa.py
 ```
 
-The browser verifier reads both completed test records from PostgreSQL before removing their synthetic rows and photo files. For the live hosted checks, run `pytest -q -rs tests/test_hosted.py` from `backend` with the hosted environment selected and the required private configuration supplied.
+The browser verifier checks both completed test records directly in PostgreSQL before removing their synthetic database rows and associated photo files.
 
-Run `..\.venv\Scripts\python.exe ..\scripts\evaluate_evidence.py` from `backend` to reproduce the CPU benchmark. The manifest records licensing, source images, crops and the distinction between real pictures and generated inputs. [Evaluation fixture manifest](scripts/evaluation_sources.json)
+### 06 — Hosted Integration Tests
 
-`tests/test_supabase_roles.py` combines real hosted Auth with temporary role and assignment records in the local test database. Pass the shared password as `CIVICPULSE_LIVE_AUTH_PASSWORD` and the three email mappings as a JSON object in `CIVICPULSE_LIVE_AUTH_ACCOUNTS` with keys `admin`, `officer`, and `worker`. The tests remove their temporary database rows.
+Select the hosted environment and provide the required private configuration.
 
-## Attribution
+From the `backend` directory:
 
-CivicPulse independently implements the documented workflows of [JanSetu-Swachh](https://github.com/p3iyanshu/JanSetu-Swachh) by Team JanSetu at Presidency University, Bengaluru, led by Priyanshu Choudhary. The upstream repository listed no reuse license at the inspected commit.
+```powershell
+pytest -q -rs tests/test_hosted.py
+```
 
-The CPU classifier uses pinned, quantized CLIP ViT-B/32 weights with ONNX Runtime. OpenCV measures image quality and matches scene geometry. Setup verifies the model files against their pinned SHA-256 checksums. The location picker uses OpenStreetMap. [ONNX model](https://huggingface.co/Xenova/clip-vit-base-patch32) · [OpenAI CLIP license](LICENSE-CLIP.txt) · [OpenStreetMap attribution](https://www.openstreetmap.org/copyright)
+### 07 — Hosted Authentication & Role Tests
+
+The following test suite combines real hosted authentication with temporary application role and assignment records in the local test database.
+
+```text
+tests/test_supabase_roles.py
+```
+
+Provide these variables privately:
+
+```text
+CIVICPULSE_LIVE_AUTH_PASSWORD
+CIVICPULSE_LIVE_AUTH_ACCOUNTS
+```
+
+The account mapping uses a JSON object with the following keys:
+
+```json
+{
+  "admin": "admin@gmail.com",
+  "officer": "officer@gmail.com",
+  "worker": "worker@gmail.com"
+}
+```
+
+Temporary database records created by these tests are removed after testing.
+
+> [!NOTE]
+> Refer to the project test report for recorded results. The presence of a test suite does not independently establish that every test passes in every deployment.
+
+---
+
+## 📚 Documentation
+
+Explore the technical documentation for a deeper understanding of CivicPulse.
+
+| Document | Description |
+| :--- | :--- |
+| 🏗️ [Database Architecture](docs/DATABASE_ARCHITECTURE.md) | Database design and architectural details |
+| 🧪 [Phase 2 Test Report](docs/TEST_REPORT.md) | Recorded testing and verification results |
+| 🔧 [Environment Template](backend/.env.example) | Hosted environment configuration |
+| 📜 [CLIP License](LICENSE-CLIP.txt) | AI model licensing information |
+| ⚡ [API Documentation](http://localhost:8000/docs) | Interactive FastAPI documentation |
+
+---
+
+## 🌱 Project Vision
+
+CivicPulse is designed around the belief that technology should make public services more accessible, transparent, and accountable.
+
+<div align="center">
+
+| 🏙️ Smarter Cities | 🤝 Empowered Citizens | 📈 Accountable Governance |
+| :---: | :---: | :---: |
+| Intelligent civic infrastructure | Accessible complaint reporting | Transparent resolution workflows |
+
+</div>
+
+By connecting citizens and civic authorities through a unified digital platform, CivicPulse aims to reduce communication gaps and encourage evidence-driven civic management.
+
+---
+
+## 🤝 Acknowledgements & Attribution
+
+CivicPulse independently implements the documented workflows of [JanSetu-Swachh](https://github.com/p3iyanshu/JanSetu-Swachh), developed by Team JanSetu at Presidency University, Bengaluru, led by Priyanshu Choudhary.
+
+The upstream repository listed no reuse license at the inspected commit.
+
+### Third-Party Technologies
+
+| Project | Contribution |
+| :--- | :--- |
+| [OpenAI CLIP](https://github.com/openai/CLIP) | Image classification model architecture |
+| [Xenova CLIP](https://huggingface.co/Xenova/clip-vit-base-patch32) | ONNX-compatible model distribution |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) | Geographic map data |
+| [React](https://react.dev/) | Frontend framework |
+| [FastAPI](https://fastapi.tiangolo.com/) | Backend framework |
+| [PostgreSQL](https://www.postgresql.org/) | Relational database |
+| [PostGIS](https://postgis.net/) | Geospatial database extension |
+| [Supabase](https://supabase.com/) | Hosted database, authentication and storage |
+| [Playwright](https://playwright.dev/) | Browser automation and testing |
+
+The CLIP model is MIT-licensed. Its applicable license is available in [`LICENSE-CLIP.txt`](LICENSE-CLIP.txt).
+
+Third-party components remain subject to their respective licenses.
+
+---
+
+<div align="center">
+
+## 💚 Built for Better Communities
+
+**CivicPulse — Smart Civic Issue Reporting & Resolution System**
+
+*Report with ease. Resolve with accountability. Build a better tomorrow.*
+
+<br/>
+
+<img src="https://img.shields.io/badge/Made_with-Python_%26_React-059669?style=for-the-badge&logo=heart&logoColor=white"/>
+
+<br/><br/>
+
+<a href="#top">⬆ Back to Top</a>
+
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:064E3B,50:059669,100:34D399&height=120&section=footer" width="100%"/>
+
+</div>
