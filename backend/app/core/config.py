@@ -44,6 +44,8 @@ class Settings(BaseSettings):
             missing.append("JWT_SECRET (32 characters minimum)")
         if not self.database_url.get_secret_value():
             missing.append("DATABASE_URL")
+        if self.app_env == "production" and not self.browser_origin.startswith("https://"):
+            missing.append("BROWSER_ORIGIN (HTTPS)")
         if self.run_mode == "hosted":
             if not self.supabase_url.startswith("https://"):
                 missing.append("SUPABASE_URL (HTTPS)")

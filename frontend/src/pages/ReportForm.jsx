@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
-import { Camera, CheckCircle2, ImagePlus, Send, Sparkles } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Camera, ClipboardList, CloudUpload, FileText, Phone, Send, Sparkles, UserRound, X } from 'lucide-react';
 import { post } from '../services/api';
 import { Coordinates, Notice } from '../components';
 
 export default function ReportForm({ catalog, onCreated, user, guest = false }) {
+  const input = useRef(null);
+  const [description, setDescription] = useState('');
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState('');
   const [analysis, setAnalysis] = useState(null);
@@ -47,50 +49,56 @@ export default function ReportForm({ catalog, onCreated, user, guest = false }) 
     catch (err) { setError(err.message); setSuggestion(err.suggestedCategory || ''); }
     finally { setBusy(''); }
   }
-  return <form className="report-form" onSubmit={submit}>
-    <section className="card form-card">
-      <h2>Contact details</h2>
-      <p className="muted">Your name and mobile number stay private.</p>
-      <div className="field-grid"><label>Full name<input name={guest ? 'name' : undefined} autoComplete="name"
+  function selectFile(value) {
+    setFile(value); setAnalysis(null); setError(''); setSuggestion('');
+  }
+
+  return <form className="report-form civic-report-form" onSubmit={submit}>
+    <section className="card form-card civic-fields" aria-label="Report details">
+      <label><span><UserRound size={19} /> Full Name</span><input name={guest ? 'name' : undefined} autoComplete="name"
         defaultValue={user?.name} readOnly={!guest} minLength={2} maxLength={100} required /></label>
-        <label>Mobile number<input name={user?.phone ? undefined : 'phone'} type="tel" autoComplete="tel"
-          defaultValue={user?.phone} readOnly={!!user?.phone} inputMode="tel" minLength={8} maxLength={30} required /></label></div>
-    </section>
-    <div className="split form-split">
-      <section className="card form-card">
-        <div className="section-icon"><Camera size={20} /></div><h2>Issue photo</h2>
-        <p className="muted">Upload a clear photo of the issue. JPEG, PNG or WebP, up to 8 MB.</p>
-        <label className="upload-zone">{preview ? <img src={preview} alt="Issue photo preview" /> : <><ImagePlus size={29} /><strong>Choose an issue photo</strong></>}
-          <input type="file" aria-label="Issue photo" accept="image/jpeg,image/png,image/webp" required disabled={!!busy}
-            onChange={(event) => { setFile(event.target.files[0] ?? null); setAnalysis(null); setError(''); setSuggestion(''); }} />
-        </label>
-        <button className="button secondary" type="button" disabled={!file || !!busy} onClick={analyze}>
-          <Sparkles size={16} /> {busy === 'analysis' ? 'Analyzing…' : 'Suggest a category'}
-        </button>
-        {analysis && <div className="analysis-note" role="status"><Sparkles size={17} /><span>
-          {analysis.decision === 'accepted' && categoryName(analysis.predicted_label)
-            ? `Detected issue: ${categoryName(analysis.predicted_label)}` : analysis.explanation}
-        </span></div>}
-      </section>
-      <section className="card form-card">
-        <Coordinates point={point} coordinates={coordinates} onCoordinates={setCoordinates} />
-        <label>Landmark or address (optional)<input name="address" placeholder="e.g. beside the park entrance" maxLength={250} /></label>
-      </section>
-    </div>
-    <section className="card form-card report-fields">
-      <h2>Issue details</h2><div className="field-grid">
-        {!guest && <label>Complaint title (optional)<input name="title" placeholder="e.g. Waste blocking the footpath" maxLength={120} /></label>}
-        <label>Category<select name="category" value={category} onChange={(event) => setCategory(event.target.value)} required>
-          <option value="">Select a category</option>{catalog.categories.map((item) => <option key={item.id} value={item.code}>{item.name}</option>)}
-        </select></label></div>
-      <label>Description (optional)<textarea name="description" placeholder="Describe the issue and how to find it."
-        maxLength={2500} rows={4} /></label>
+      <label><span><Phone size={19} /> Mobile Number</span><input name={user?.phone ? undefined : 'phone'} type="tel" autoComplete="tel"
+        defaultValue={user?.phone} readOnly={!!user?.phone} inputMode="tel" minLength={8} maxLength={30} required /></label>
+      {!guest && <label><span><FileText size={19} /> Complaint title (optional)</span><input name="title" maxLength={120} /></label>}
+      <label><span><ClipboardList size={19} /> Issue Category</span><select name="category" value={category}
+        onChange={(event) => setCategory(event.target.value)} required>
+        <option value="">Select a category</option>{catalog.categories.map((item) => <option key={item.id} value={item.code}>{item.name}</option>)}
+      </select></label>
+      <Coordinates point={point} coordinates={coordinates} onCoordinates={setCoordinates}
+        address={guest ? <input aria-label="Landmark or address (optional)" name="address" placeholder="Street, intersection or landmark" maxLength={250} /> : undefined} />
+      {!guest && <label>Landmark or address (optional)<input name="address" placeholder="Street, intersection or landmark" maxLength={250} /></label>}
+      <label><span><FileText size={19} /> Description <em>(optional)</em></span>
+        <textarea name="description" aria-label="Description (optional)" value={description} onChange={(event) => setDescription(event.target.value)}
+          placeholder="Describe the issue and how to find it." maxLength={2500} rows={3} />
+        <small className="character-count" aria-hidden="true">{description.length} / 2500</small>
+      </label>
       {categoryName(suggestion) && <button type="button" className="button secondary" onClick={() => {
         setCategory(suggestion); setSuggestion(''); setError('');
       }}>Use {categoryName(suggestion)}</button>}
-      <Notice>{error}</Notice><div className="form-end"><span className="muted"><CheckCircle2 size={16} /> You’ll receive a tracking code after submission.</span>
-        <button className="button primary" disabled={!!busy}>
-          <Send size={16} />{busy === 'submit' ? 'Submitting…' : 'Submit complaint'}</button></div>
     </section>
+    <section className="card form-card civic-upload">
+      <h2><Camera size={22} /> Issue Photo</h2>
+      <p className="muted">Add a clear photo of the issue. JPEG, PNG or WebP, up to 8 MB.</p>
+      <div className="photo-picker">
+        {preview && <div className="issue-preview"><img src={preview} alt="Issue photo preview" />
+          <button type="button" className="icon-button" aria-label="Remove issue photo" disabled={!!busy} onClick={() => {
+            input.current.value = ''; selectFile(null);
+          }}><X size={17} /></button></div>}
+        <label className="upload-zone"><CloudUpload size={26} /><strong>{preview ? 'Replace Photo' : 'Add Photo'}</strong><small>JPEG, PNG or WebP</small>
+          <input ref={input} type="file" aria-label="Issue photo" accept="image/jpeg,image/png,image/webp" disabled={!!busy}
+            onChange={(event) => selectFile(event.target.files[0] ?? null)} />
+        </label>
+      </div>
+      {file && <button className="button secondary small" type="button" disabled={!!busy} onClick={analyze}>
+        <Sparkles size={16} /> {busy === 'analysis' ? 'Analyzing…' : 'Suggest a category'}
+      </button>}
+      {analysis && <div className="analysis-note" role="status"><Sparkles size={17} /><span>
+        {analysis.decision === 'accepted' && categoryName(analysis.predicted_label)
+          ? 'Detected issue: ' + categoryName(analysis.predicted_label) : analysis.explanation}
+      </span></div>}
+    </section>
+    <Notice>{error}</Notice>
+    <button className="button primary submit-report" disabled={!!busy}><Send size={19} />
+      {busy === 'submit' ? 'Submitting…' : guest ? 'Submit Report' : 'Submit complaint'}</button>
   </form>;
 }

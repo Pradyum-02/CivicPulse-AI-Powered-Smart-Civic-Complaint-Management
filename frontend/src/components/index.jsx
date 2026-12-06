@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Activity, AlertCircle, CheckCircle2, ImageOff, LoaderCircle, MapPin, Radar } from 'lucide-react';
+import { AlertCircle, Building2, CheckCircle2, Clock3, ImageOff, LoaderCircle, LocateFixed, MapPin, Radar, RefreshCw, Shield, UserRound } from 'lucide-react';
 import L from 'leaflet';
-import { statuses } from '../services/api';
+import { apiUrl, statuses } from '../services/api';
 
 export function Brand() {
-  return <div className="brand"><span className="brand-icon"><Activity size={22} /></span>Civic<span>Pulse</span></div>;
+  return <div className="brand"><span className="brand-icon" aria-hidden="true"><Shield /><Building2 /></span>CivicPulse</div>;
 }
 
 export function Notice({ children, good }) {
@@ -17,8 +17,10 @@ export function Loading() {
   return <div className="loading" role="status"><LoaderCircle className="spin" size={20} /> Loading…</div>;
 }
 
-export function Status({ value }) {
-  return <span className={`status status-${value}`}><i />{statuses[value] ?? value}</span>;
+export function Status({ value, label }) {
+  const Icon = value === 'resolved' ? CheckCircle2 : value === 'in_progress' || value === 'reopened' ? RefreshCw
+    : value === 'assigned' ? UserRound : Clock3;
+  return <span className={`status status-${value}`}><Icon size={13} aria-hidden="true" />{label ?? statuses[value] ?? value}</span>;
 }
 
 export function Empty({ title, message }) {
@@ -39,7 +41,9 @@ export function MapView({ point, onPick, label = 'Complaint location map' }) {
     }).addTo(current);
     current.on('click', (event) => onClick.current?.({ lat: event.latlng.lat, lon: event.latlng.lng }));
     map.current = current;
-    return () => { current.remove(); marker.current = null; };
+    const resize = new window.ResizeObserver(() => current.invalidateSize());
+    resize.observe(target.current);
+    return () => { resize.disconnect(); current.remove(); marker.current = null; };
     // Initialize the map once. The second effect updates its selected point.
   }, []);
   useEffect(() => {
@@ -58,11 +62,12 @@ export function MapView({ point, onPick, label = 'Complaint location map' }) {
 export function Photo({ report, media, label }) {
   const [failed, setFailed] = useState(false);
   if (!media || failed) return <div className="photo-placeholder"><ImageOff size={21} />{media ? 'Image unavailable' : `No ${label.toLowerCase()} photo yet`}</div>;
-  return <a href={`/api/reports/${report.id}/media/${media.id}`} target="_blank" rel="noreferrer" className="photo-link">
-    <img alt={label} src={`/api/reports/${report.id}/media/${media.id}`} onError={() => setFailed(true)} /></a>;
+  const url = apiUrl(`/reports/${report.id}/media/${media.id}`);
+  return <a href={url} target="_blank" rel="noreferrer" className="photo-link">
+    <img alt={label} src={url} onError={() => setFailed(true)} /></a>;
 }
 
-export function Coordinates({ coordinates, onCoordinates, point }) {
+export function Coordinates({ coordinates, onCoordinates, point, address }) {
   const [error, setError] = useState('');
   const { lat, lon } = coordinates;
   const onPick = (position) => onCoordinates({ lat: position.lat.toFixed(6), lon: position.lon.toFixed(6) });
@@ -73,11 +78,14 @@ export function Coordinates({ coordinates, onCoordinates, point }) {
       () => setError('Location permission or positioning is unavailable. Choose a location on the map.'),
       { timeout: 8000 });
   }
-  return <><div className="section-head"><div><h3>Issue location</h3><p className="muted">Click the map or enter coordinates.</p></div>
-    <button type="button" className="button secondary small" onClick={locate}><MapPin size={16} /> Use my location</button></div>
+  return <div className="location-fields">
+    <div className="location-heading"><strong><MapPin size={19} /> Location</strong>
+      <button type="button" className="button secondary small" onClick={locate}><LocateFixed size={16} /> Use My Location</button></div>
+    {address}
+    <details className="location-map" open={!address || undefined}><summary>Choose on map or enter coordinates{point && ' · Location selected'}</summary>
     <MapView point={point} onPick={onPick} label="Choose an issue location" />
     <div className="field-grid"><label>Latitude<input type="number" min="-90" max="90" step="any" value={lat}
-      onChange={(event) => onCoordinates({ lat: event.target.value, lon })} required /></label>
+      onChange={(event) => onCoordinates({ lat: event.target.value, lon })} /></label>
       <label>Longitude<input type="number" min="-180" max="180" step="any" value={lon}
-        onChange={(event) => onCoordinates({ lat, lon: event.target.value })} required /></label></div><Notice>{error}</Notice></>;
+        onChange={(event) => onCoordinates({ lat, lon: event.target.value })} /></label></div></details><Notice>{error}</Notice></div>;
 }

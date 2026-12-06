@@ -1,9 +1,14 @@
 export const sessionChangedEvent = 'civicpulse:session-changed';
+const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+
+export function apiUrl(path) {
+  return `${API_BASE_URL}/api${path}`;
+}
 
 export async function api(path, options = {}) {
   const { body, actor, headers, ...config } = options;
   const json = body !== undefined && !(body instanceof FormData);
-  const response = await fetch(`/api${path}`, {
+  const response = await fetch(apiUrl(path), {
     ...config,
     body: json ? JSON.stringify(body) : body,
     headers: {
@@ -11,7 +16,7 @@ export async function api(path, options = {}) {
       ...(json ? { 'Content-Type': 'application/json' } : {}),
       ...(actor ? { 'X-CivicPulse-Actor': actor } : {}),
     },
-    credentials: 'same-origin',
+    credentials: 'include',
   });
   if (response.status === 204) return null;
   const data = await response.json().catch(() => null);

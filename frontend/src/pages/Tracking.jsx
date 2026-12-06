@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Radar } from 'lucide-react';
+import { Building2, CalendarDays, FileText, ImageOff, LockKeyhole, Search, Ticket, X } from 'lucide-react';
 import { Notice, Status } from '../components';
+import { PageHero, ProgressTimeline, ReportThumbnail } from '../components/CivicUI';
 import { api, date, post, statuses } from '../services/api';
 
 export default function Tracking({ compact = false, initialCode = '' }) {
@@ -44,27 +45,33 @@ export default function Tracking({ compact = false, initialCode = '' }) {
   }
   const guest = result?.submission_type === 'guest';
   const reviewing = guest && !result.follows_duplicate && result.status === 'pending_confirmation';
-  const Heading = compact ? 'h2' : 'h1';
-  return <section className={`card tracking ${compact ? 'compact' : ''}`}>
-    <div className="section-icon"><Radar size={22} /></div>
-    <Heading>Track a complaint</Heading>
-    <p className="muted">Enter your CivicPulse tracking number to see the current status.</p>
-    <form onSubmit={track} className="track-form"><label className="sr-only" htmlFor="tracking">Tracking number</label>
-      <input id="tracking" value={code} onChange={(event) => setCode(event.target.value)} placeholder="CP-…" required maxLength={43} />
-      <button className="button primary" disabled={busy}>{busy && !result ? 'Checking…' : 'Track'}</button>
+  return <section className={`tracking civic-tracking ${compact ? 'compact' : ''}`}>
+    {compact ? <h2>Track Complaint</h2>
+      : <PageHero title="Track Complaint" subtitle="Check the status of your complaint" Icon={Search} />}
+    <form onSubmit={track} className="track-form">
+      <div className="tracking-input"><Ticket size={25} /><label htmlFor="tracking">Enter Tracking ID
+        <input id="tracking" aria-label="Tracking number" value={code} onChange={(event) => setCode(event.target.value)} placeholder="CP-…" required maxLength={43} /></label>
+        {code && <button type="button" className="icon-button" aria-label="Clear tracking number" onClick={() => setCode('')}><X size={20} /></button>}</div>
+      <button className="button primary" disabled={busy}><Search size={19} />{busy && !result ? 'Checking…' : 'Track Now'}</button>
     </form>
     <Notice>{error}</Notice><Notice good>{message}</Notice>
-    {result && <div className="public-track-result">
-      <div className="section-head"><div><h2>{result.category}</h2>
-        <p className="muted tracking-code">{result.tracking_code}</p></div><Status value={result.status} /></div>
-      <div className="tracking-meta"><div><small>Department</small><strong>{result.department}</strong></div>
-        <div><small>Submitted</small><strong>{date(result.created_at)}</strong></div>
-        {result.resolved_at && <div><small>Resolved on</small><strong>{date(result.resolved_at)}</strong></div>}</div>
+    {result && <div className="card public-track-result">
+      <div className="tracking-summary"><ReportThumbnail src={evidence?.before} Icon={guest ? LockKeyhole : ImageOff} />
+        <div><div className="section-head"><h2>{result.category}</h2><Status value={result.status} /></div>
+          <p className="muted tracking-code"><FileText size={14} /> {result.tracking_code}</p>
+      <div className="tracking-meta"><div><small><CalendarDays size={15} /> Submitted Date</small><strong>{date(result.created_at)}</strong></div>
+        <div><small><Building2 size={15} /> Assigned Department</small><strong>{result.department}</strong></div>
+        {result.resolved_at && <div><small>Resolved on</small><strong>{date(result.resolved_at)}</strong></div>}</div></div></div>
       {result.follows_duplicate && <p className="muted">This tracking number follows an existing complaint.</p>}
-      <h3>Complaint timeline</h3>
-      <ol className="timeline">{result.history.map((entry, idx) => <li key={`${entry.created_at}-${idx}`}>
-        <strong>{statuses[entry.new_status]}</strong><small>{date(entry.created_at)}</small>
-      </li>)}</ol>
+      <h3>Complaint Progress</h3>
+      <ProgressTimeline entries={result.history} pending={!['resolved', 'rejected', 'cancelled'].includes(result.status)} />
+      <div className="tracking-evidence-summary"><div><h3>Before Photo</h3>
+        <ReportThumbnail src={evidence?.before} Icon={guest ? LockKeyhole : ImageOff} /></div>
+        <div><h3>Status Note</h3><div className="analysis-note">
+          {result.status === 'pending_confirmation' ? 'Repair evidence is ready for the reporter to review.'
+            : result.status === 'in_progress' ? 'Work on this complaint is in progress.'
+              : `Current status · ${statuses[result.status]}`}
+        </div></div></div>
       {guest && <div className="guest-review">
         <h3>{reviewing ? 'Review and confirm the repair' : 'View complaint photos'}</h3>
         <label>Private confirmation key<input type="password" value={key} onChange={(event) => {

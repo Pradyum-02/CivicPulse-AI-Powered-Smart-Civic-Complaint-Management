@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Camera, Clock3, Copy, History, MapPin, Sparkles } from 'lucide-react';
 import { api, date, post, statuses } from '../services/api';
 import { Loading, MapView, Notice, Photo, Status } from '../components';
+import AdminReview from './AdminReview';
 
 const actionLabels = {
-  start: 'Start work', approve: 'Approve by exception', return: 'Return to worker',
+  start: 'Start work', approve: 'Approve Resolution', return: 'Request Rework',
   reject: 'Reject complaint', confirm: 'Confirm resolution', reopen: 'Issue not resolved', cancel: 'Cancel complaint',
 };
 
@@ -130,6 +131,38 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
   const after = report.media.find((media) => media.kind === 'after');
   const point = { lat: report.latitude, lon: report.longitude };
 
+  const actionFields = (permitted.length > 0 || submitting || canAssign || legacy) && <>
+      {canAssign && <div className="field-grid assign"><label>Eligible workers
+        <select value={selectedWorker} disabled={busy || !eligible.length}
+          aria-describedby="worker-availability" onChange={(event) => setWorker(event.target.value)}>
+          <option value="">{eligible.length ? 'Select a worker' : availability ? 'No eligible workers' : 'Checking availability…'}</option>
+          {eligible.map((item) => <option key={item.id} value={item.id}>
+            {item.name} · {item.department} · {item.workload}/{item.capacity} active</option>)}</select>
+          <span id="worker-availability" className="muted" role="status">{availability?.unavailable_reason}</span>
+        </label><button type="button" className="button primary" disabled={busy || !selectedWorker}
+          onClick={() => run(`/admin/reports/${id}/assignment`, { worker_id: selectedWorker }, 'Worker assignment updated.')}>
+          {report.assigned_worker_id ? 'Reassign worker' : 'Assign worker'} <ArrowRight size={16} /></button></div>}
+      {(permitted.length > 0 || submitting) && <label>{submitting ? 'Resolution remarks (optional)' : 'Note or reason'}<textarea rows={2} value={note} maxLength={1000}
+        onChange={(event) => setNote(event.target.value)} placeholder="Add a note for the complaint history" /></label>}
+      {user.role === 'citizen' && report.status === 'pending_confirmation' && <label className="rating">Repair rating (optional)
+        <select value={rating} onChange={(event) => setRating(event.target.value)}><option value="">Choose a rating</option>
+          {[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value} / 5</option>)}</select></label>}
+      {submitting && <form onSubmit={sendProof} className="proof-form"><label>Resolution photo<input type="file" required
+        accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => setProof(event.target.files[0] || null)} /></label>
+        {preview && <img className="proof-preview" src={preview} alt="Resolution photo preview" />}
+        {busy && <label className="proof-progress">Uploading after-photo…<progress aria-label="Uploading after-photo" /></label>}
+        <button className="button primary" disabled={busy || !proof}>{busy ? 'Submitting repair photo…' : 'Submit repair evidence'}</button></form>}
+      {legacy && <button type="button" className="button secondary" disabled={busy}
+        onClick={() => run(`/reports/${id}/reprocess-proof`, {}, 'Existing repair photo sent for citizen review.')}>Send existing photo for citizen review</button>}
+      <div className="actions">{permitted.map((action) => <button key={action} type="button"
+        className={`button ${['reopen', 'return', 'reject', 'cancel'].includes(action) ? 'secondary' : 'primary'}`}
+        disabled={busy} onClick={() => runAction(action)}>{actionLabels[action]}</button>)}</div>
+    </>;
+
+  if (user.role === 'admin') return <AdminReview report={report} before={before} after={after}
+    assessment={assessmentByType} actionFields={actionFields} onBack={onBack} copyCode={copyCode}
+    error={error} message={message} />;
+
   return <div className="detail-stack">
     <button className="button secondary back" onClick={onBack}><ArrowLeft size={16} /> Back to complaints</button>
     <section className="card form-card">
@@ -159,33 +192,7 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
         <MapView point={point} />
       </section>
     </div>
-    {(permitted.length > 0 || submitting || canAssign) && <section className="card form-card">
-      <h2>{submitting ? 'Submit resolution proof' : 'Complaint actions'}</h2>
-      {canAssign && <div className="field-grid assign"><label>Eligible workers
-        <select value={selectedWorker} disabled={busy || !eligible.length}
-          aria-describedby="worker-availability" onChange={(event) => setWorker(event.target.value)}>
-          <option value="">{eligible.length ? 'Select a worker' : availability ? 'No eligible workers' : 'Checking availability…'}</option>
-          {eligible.map((item) => <option key={item.id} value={item.id}>
-            {item.name} · {item.department} · {item.workload}/{item.capacity} active</option>)}</select>
-          <span id="worker-availability" className="muted" role="status">{availability?.unavailable_reason}</span>
-        </label><button type="button" className="button primary" disabled={busy || !selectedWorker}
-          onClick={() => run(`/admin/reports/${id}/assignment`, { worker_id: selectedWorker }, 'Worker assignment updated.')}>
-          {report.assigned_worker_id ? 'Reassign worker' : 'Assign worker'} <ArrowRight size={16} /></button></div>}
-      {(permitted.length > 0 || submitting) && <label>{submitting ? 'Resolution remarks (optional)' : 'Note or reason'}<textarea rows={2} value={note} maxLength={1000}
-        onChange={(event) => setNote(event.target.value)} placeholder="Add a note for the complaint history" /></label>}
-      {user.role === 'citizen' && report.status === 'pending_confirmation' && <label className="rating">Repair rating (optional)
-        <select value={rating} onChange={(event) => setRating(event.target.value)}><option value="">Choose a rating</option>
-          {[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value} / 5</option>)}</select></label>}
-      {submitting && <form onSubmit={sendProof} className="proof-form"><label>Resolution photo<input type="file" required
-        accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => setProof(event.target.files[0] || null)} /></label>
-        {preview && <img className="proof-preview" src={preview} alt="Resolution photo preview" />}
-        <button className="button primary" disabled={busy || !proof}>{busy ? 'Submitting repair photo…' : 'Submit repair evidence'}</button></form>}
-      {legacy && <button type="button" className="button secondary" disabled={busy}
-        onClick={() => run(`/reports/${id}/reprocess-proof`, {}, 'Existing repair photo sent for citizen review.')}>Send existing photo for citizen review</button>}
-      <div className="actions">{permitted.map((action) => <button key={action} type="button"
-        className={`button ${['reopen', 'return', 'reject', 'cancel'].includes(action) ? 'secondary' : 'primary'}`}
-        disabled={busy} onClick={() => runAction(action)}>{actionLabels[action]}</button>)}</div>
-    </section>}
+    {actionFields && <section className="card form-card"><h2>{submitting ? 'Submit resolution proof' : 'Complaint actions'}</h2>{actionFields}</section>}
     <div className="split">
       <section className="card form-card"><h2><History size={19} /> Status timeline</h2>
         <ol className="timeline">{report.history.map((item, idx) => <li key={`${item.created_at}-${idx}`}>

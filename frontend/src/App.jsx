@@ -67,7 +67,8 @@ export default function App() {
 
   if (user === undefined) return <main className="boot"><Brand /><Loading /></main>;
   const requiredRole = protectedRoles[path];
-  if (requiredRole || path === '/portal' || (path === '/' && user && window.location.hash)) {
+  const legacyPortal = path === '/' && user && /^#(?:overview|reports|report\/|create|tracking|workers|departments|collection|guide)/.test(window.location.hash);
+  if (requiredRole || path === '/portal' || legacyPortal) {
     if (user && (!requiredRole || user.role === requiredRole)) {
       return <Portal key={user.id} user={user} onExit={() => { updateSession(null); navigate(path === '/admin' ? '/admin/login' : '/'); }} />;
     }

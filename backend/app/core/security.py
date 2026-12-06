@@ -38,7 +38,8 @@ def create_session(user_id, response: Response, lifetime=SESSION_SECONDS, *, sup
     if supabase_identity is not None:
         claims["supabase_sub"] = str(supabase_identity)
     token = jwt.encode(claims, cfg.jwt_secret.get_secret_value(), algorithm="HS256")
-    response.set_cookie(COOKIE, token, max_age=lifetime, httponly=True, samesite="strict",
+    response.set_cookie(COOKIE, token, max_age=lifetime, httponly=True,
+                        samesite="none" if cfg.app_env == "production" else "strict",
                         secure=cfg.app_env == "production", path="/")
     response.headers["Cache-Control"] = "no-store"
 

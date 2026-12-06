@@ -6,7 +6,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
-from starlette.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.ai.images import MAX_UPLOAD, Classifier
 from app.api import admin, auth, guest, reports, waste
@@ -68,7 +68,13 @@ async def process_assignment_queue():
 
 
 app = FastAPI(title="CivicPulse API", version="1.0.0", lifespan=lifespan)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver"])
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[settings().browser_origin],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-CivicPulse-Actor"],
+)
 
 
 @app.middleware("http")

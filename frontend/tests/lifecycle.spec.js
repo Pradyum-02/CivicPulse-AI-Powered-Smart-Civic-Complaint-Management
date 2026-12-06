@@ -38,7 +38,7 @@ test('citizen reviews worker evidence while the administrator monitors progress'
   await citizen.goto('/');
   await citizen.screenshot({ path: fileURLToPath(new URL('login.png', files)) });
   await login(citizen, 'demo-citizen');
-  await citizen.getByRole('button', { name: 'Report an issue' }).click();
+  await citizen.getByRole('button', { name: 'Report a New Issue' }).click();
   await citizen.getByLabel('Issue photo', { exact: true }).setInputFiles(image());
   await loadedImage(citizen.getByAltText('Issue photo preview'));
   await citizen.getByRole('button', { name: 'Suggest a category' }).click();
@@ -46,8 +46,8 @@ test('citizen reviews worker evidence while the administrator monitors progress'
   await citizen.getByLabel('Latitude', { exact: true }).fill('12.9512');
   await citizen.getByLabel('Longitude', { exact: true }).fill('77.5563');
   await citizen.getByLabel('Complaint title (optional)', { exact: true }).fill(title);
-  await citizen.getByRole('combobox', { name: 'Category', exact: true }).selectOption('pothole');
-  const phone = citizen.getByLabel('Mobile number', { exact: true });
+  await citizen.getByRole('combobox', { name: 'Issue Category', exact: true }).selectOption('pothole');
+  const phone = citizen.getByLabel('Mobile Number', { exact: true });
   if (await phone.isEditable()) await phone.fill('5557770011');
   await expect(citizen.getByLabel('Description (optional)', { exact: true })).toHaveValue('');
   await citizen.getByRole('button', { name: 'Submit complaint' }).click();
@@ -71,7 +71,7 @@ test('citizen reviews worker evidence while the administrator monitors progress'
   await expect(worker.getByText('Pending citizen confirmation', { exact: true }).first()).toBeVisible();
 
   await login(admin, 'demo-admin');
-  await expect(admin.getByRole('heading', { name: 'Complaints by status' })).toBeVisible();
+  await expect(admin.getByRole('heading', { name: 'Complaint Trend' })).toBeVisible();
   await admin.screenshot({ path: fileURLToPath(new URL('admin-overview.png', files)) });
   await admin.getByRole('link', { name: 'Complaints', exact: true }).click();
   await expect(admin.getByRole('navigation', { name: 'Complaint pages' })).toContainText('Page 1');
@@ -84,7 +84,7 @@ test('citizen reviews worker evidence while the administrator monitors progress'
   await loadedImage(admin.getByAltText('Original complaint photo'));
   await loadedImage(admin.getByAltText('Resolution photo', { exact: true }));
   await admin.screenshot({ path: fileURLToPath(new URL('admin-review.png', files)) });
-  await expect(admin.getByRole('button', { name: 'Approve by exception' })).toHaveCount(0);
+  await expect(admin.getByRole('button', { name: 'Approve Resolution' })).toHaveCount(0);
   await expect(admin.getByText('Pending citizen confirmation', { exact: true }).first()).toBeVisible();
 
   await citizen.reload();
@@ -94,8 +94,8 @@ test('citizen reviews worker evidence while the administrator monitors progress'
   await citizen.getByRole('button', { name: 'Confirm resolution' }).click();
   await expect(citizen.getByText('Resolved', { exact: true }).first()).toBeVisible();
   await citizen.getByRole('link', { name: 'Track a complaint', exact: true }).click();
-  await citizen.getByLabel('Tracking number').fill(code);
-  await citizen.getByRole('button', { name: 'Track', exact: true }).click();
+  await citizen.getByLabel('Tracking number', { exact: true }).fill(code);
+  await citizen.getByRole('button', { name: 'Track Now', exact: true }).click();
   await expect(citizen.getByText('Resolved', { exact: true }).first()).toBeVisible();
   writeFileSync(new URL('registered.json', files), JSON.stringify({ id, code, status: 'resolved', title }));
 });
@@ -109,7 +109,7 @@ test('mobile registration, navigation, map selection and tracking errors', async
   await page.getByLabel('Login ID').fill(loginId);
   await page.getByLabel('Password', { exact: true }).fill('MobileQA-2026!');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Welcome, Mobile' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Good (Morning|Afternoon|Evening), Mobile!/ })).toBeVisible();
   await expect(page).toHaveURL(/\/citizen#overview$/);
   const profile = await (await page.request.get('/api/auth/me')).json();
   writeFileSync(new URL('mobile.json', files), JSON.stringify({ id: profile.id, loginId }));
@@ -121,15 +121,15 @@ test('mobile registration, navigation, map selection and tracking errors', async
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.getByRole('button', { name: 'Open navigation' }).click();
   await page.getByRole('link', { name: 'Track a complaint' }).click();
-  await page.getByLabel('Tracking number').fill('CP-NOTFOUND');
-  await page.getByRole('button', { name: 'Track', exact: true }).click();
+  await page.getByLabel('Tracking number', { exact: true }).fill('CP-NOTFOUND');
+  await page.getByRole('button', { name: 'Track Now', exact: true }).click();
   await expect(page.getByRole('alert')).toHaveText('Tracking code not found.');
   await context.close();
 });
 
 test('a worker cannot open the administrator or citizen workspaces', async ({ page }) => {
   await login(page, 'demo-roads');
-  await expect(page.getByRole('heading', { name: 'Worker overview' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Worker Dashboard' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Collection rounds' })).toHaveCount(0);
   await page.goto('/admin');
   await expect(page.getByRole('heading', { name: 'Administrator sign in' })).toBeVisible();
@@ -146,7 +146,7 @@ test('guest reports without a session and confirms the repair using the private 
   await guest.context().setGeolocation({ latitude: 12.9532, longitude: 77.5573 });
   await guest.goto('/');
   await guest.getByRole('link', { name: 'Report an Issue', exact: true }).click();
-  await expect(guest.getByRole('heading', { name: 'Report as a guest' })).toBeVisible();
+  await expect(guest.getByRole('heading', { name: 'Report as Guest' })).toBeVisible();
   await guest.getByLabel('Full name').fill('Automation Browser QA Guest');
   await guest.getByLabel('Mobile number').fill('+91 55512 34567');
   await guest.getByLabel('Issue photo', { exact: true }).setInputFiles(image());
@@ -154,19 +154,20 @@ test('guest reports without a session and confirms the repair using the private 
   await expect(guest.getByText(/Detected issue/)).toBeVisible();
   await guest.getByRole('button', { name: 'Use my location' }).click();
   await expect(guest.getByLabel('Latitude', { exact: true })).toHaveValue('12.953200');
+  await guest.getByText(/Choose on map or enter coordinates/).click();
   await guest.getByLabel('Latitude', { exact: true }).fill('12.9534');
-  await guest.getByRole('combobox', { name: 'Category', exact: true }).selectOption('pothole');
+  await guest.getByRole('combobox', { name: 'Issue Category', exact: true }).selectOption('pothole');
   await expect(guest.getByLabel('Description (optional)', { exact: true })).toHaveValue('');
   const created = guest.waitForResponse((response) => response.url().endsWith('/api/guest/reports') && response.status() === 201);
-  await guest.getByRole('button', { name: 'Submit complaint' }).click();
+  await guest.getByRole('button', { name: 'Submit Report' }).click();
   const { tracking_code: code, confirmation_key: key } = await (await created).json();
   writeFileSync(new URL('guest.json', files), JSON.stringify({ code }));
   await expect(guest.getByRole('heading', { name: 'Complaint submitted successfully.' })).toBeVisible();
   await expect(guest.getByText(code, { exact: true })).toBeVisible();
   await expect(guest.getByRole('button', { name: 'Copy tracking number' })).toBeVisible();
   await guest.getByRole('button', { name: 'Track complaint', exact: true }).click();
-  await expect(guest.getByLabel('Tracking number')).toHaveValue(code);
-  await guest.getByRole('button', { name: 'Track', exact: true }).click();
+  await expect(guest.getByLabel('Tracking number', { exact: true })).toHaveValue(code);
+  await guest.getByRole('button', { name: 'Track Now', exact: true }).click();
   await expect(guest.getByText('Public Works', { exact: true })).toBeVisible();
 
   await login(worker, 'demo-roads');
@@ -182,15 +183,15 @@ test('guest reports without a session and confirms the repair using the private 
   await admin.getByRole('link', { name: 'Complaints', exact: true }).click();
   await admin.getByLabel('Search complaints').fill(code);
   await admin.getByRole('button', { name: /Pothole/ }).click();
-  await expect(admin.getByText('Guest', { exact: true }).first()).toBeVisible();
+  await expect(admin.getByText('Submitted by Guest', { exact: true }).first()).toBeVisible();
   await loadedImage(admin.getByAltText('Original complaint photo', { exact: true }));
   await loadedImage(admin.getByAltText('Resolution photo', { exact: true }));
-  await expect(admin.getByRole('button', { name: 'Approve by exception' })).toHaveCount(0);
+  await expect(admin.getByRole('button', { name: 'Approve Resolution' })).toHaveCount(0);
   await expect(admin.getByText('Pending citizen confirmation', { exact: true }).first()).toBeVisible();
   await admin.getByRole('button', { name: 'Sign out' }).click();
   await expect(admin.getByRole('heading', { name: 'Administrator sign in' })).toBeVisible();
 
-  await guest.getByRole('button', { name: 'Track', exact: true }).click();
+  await guest.getByRole('button', { name: 'Track Now', exact: true }).click();
   await expect(guest.getByRole('heading', { name: 'Review and confirm the repair' })).toBeVisible();
   await expect(guest.getByText('+91 55512 34567')).toHaveCount(0);
   await expect(guest.getByText('Automation Browser QA Guest')).toHaveCount(0);
@@ -211,8 +212,8 @@ test('public homepage fits all requested viewport widths', async ({ page }) => {
     await page.setViewportSize({ width, height: 960 });
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Your City. Your Voice.' })).toBeVisible();
-    const report = page.getByRole('link', { name: 'Report an Issue', exact: true });
-    const track = page.getByRole('link', { name: 'Track Complaint', exact: true }).first();
+    const report = page.locator('.public-hero').getByRole('link', { name: 'Report an Issue', exact: true });
+    const track = page.locator('.public-hero').getByRole('link', { name: 'Track Complaint', exact: true });
     await expect(report).toBeVisible();
     await expect(track).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
@@ -241,7 +242,7 @@ test('administrator creates and edits directory entries through the portal', asy
   const capture = { departmentId: department.id, code, loginId };
   writeFileSync(new URL('directory.json', files), JSON.stringify(capture));
   await expect(page.getByText('Department saved.')).toBeVisible();
-  await page.getByRole('button', { name: 'Edit Synthetic Browser QA Department' }).click();
+  await page.locator('.directory-row').filter({ hasText: code }).getByRole('button', { name: 'Edit Synthetic Browser QA Department' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Updated Browser QA Department');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Updated Browser QA Department', { exact: true })).toBeVisible();
@@ -256,11 +257,11 @@ test('administrator creates and edits directory entries through the portal', asy
   const worker = await (await newWorker).json();
   writeFileSync(new URL('directory.json', files), JSON.stringify({ ...capture, workerId: worker.id }));
   await expect(page.getByText('Worker saved.')).toBeVisible();
-  await page.getByRole('button', { name: 'Edit Synthetic Browser QA Worker' }).click();
+  await page.locator('.directory-row').filter({ hasText: loginId }).getByRole('button', { name: 'Edit Synthetic Browser QA Worker' }).click();
   await page.getByLabel('Assignment capacity', { exact: true }).fill('3');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText(/0\/3 active/)).toBeVisible();
-  await page.getByRole('button', { name: 'Edit Synthetic Browser QA Worker' }).click();
+  await page.locator('.directory-row').filter({ hasText: loginId }).getByRole('button', { name: 'Edit Synthetic Browser QA Worker' }).click();
   await page.getByRole('button', { name: 'Close editor' }).click();
   await expect(page.getByRole('heading', { name: 'Edit worker' })).toHaveCount(0);
 });

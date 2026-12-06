@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, CircleCheck, Copy } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CircleCheck, Copy, UserRoundPlus } from 'lucide-react';
 import { Loading, Notice } from '../components';
+import { PageHero } from '../components/CivicUI';
 import { api } from '../services/api';
 import ReportForm from './ReportForm';
 
@@ -47,9 +48,9 @@ export default function GuestReport({ receipt, onCreated, onTrack, onHome }) {
   }, [receipt]);
 
   if (receipt) return <div className="public-page"><Receipt receipt={receipt} onTrack={onTrack} onHome={onHome} /></div>;
-  return <div className="public-page"><div className="page-heading public-page-heading"><div>
-    <h1>Report as a guest</h1><p className="muted">Add a photo and location so the right team can respond.</p>
-  </div></div>
+  return <div className="public-page guest-page">
+    <PageHero title="Report as Guest" subtitle="Report an issue without creating an account." Icon={UserRoundPlus}
+      back={<a href="/" className="icon-button page-back" aria-label="Back to home"><ArrowLeft size={21} /></a>} />
     {error ? <Notice>{error}</Notice> : catalog ? <ReportForm guest catalog={catalog} onCreated={onCreated} /> : <Loading />}
   </div>;
 }

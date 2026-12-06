@@ -24,7 +24,10 @@ REPORTS = """select r.id,r.tracking_code,r.title,r.description,r.latitude,r.long
                     r.status,r.priority,r.priority_reason,r.due_at,r.created_at,r.updated_at,
                     r.resolved_at,r.is_demo,r.department_id,r.ward_id,r.assigned_worker_id,r.submission_type,
                     c.name as category,c.code as category_code,d.name as department,w.name as ward,
-                    u.name as worker,r.duplicate_of,r.follows_duplicate
+                    u.name as worker,r.duplicate_of,r.follows_duplicate,
+                    (select m.id from civicpulse_demo.report_media m
+                     where m.report_id=r.id and m.kind='before'
+                     order by m.created_at desc,m.id desc limit 1) as before_media_id
              from civicpulse_demo.reports r
              join civicpulse_demo.categories c on c.id=r.category_id
              join civicpulse_demo.departments d on d.id=r.department_id
