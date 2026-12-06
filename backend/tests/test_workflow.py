@@ -322,13 +322,45 @@ def test_admin_reassignment_and_rejection(accounts, alternate_road_worker, compl
     assert first_worker.get(detail).status_code == 200
     assert first_worker.post(detail + "/actions/start", json={}).status_code == 200
     new_worker = alternate_road_worker()
-    assert any(worker["id"] == new_worker for worker in admin.get(admin_path + "/eligible").json())
+    options = admin.get(admin_path + "/eligible?include_reason=true").json()
+    assert options["unavailable_reason"] is None
+    assert options["workers"] == [{
+        "id": new_worker, "name": "Temporary Roads Worker", "department": "Public Works",
+        "workload": 0, "capacity": 2,
+    }]
+    assert admin.post(admin_path + "/assignment", json={"worker_id": new_worker}).json()["status"] == "assigned"
     assert admin.post(admin_path + "/assignment", json={"worker_id": new_worker}).json()["status"] == "assigned"
     assert first_worker.get(detail).status_code == 404
     assignments = admin.get(detail).json()["assignments"]
     assert {item["method"] for item in assignments} == {"Automatic", "Administrator"}
+    assert len(assignments) == 2 and sum(item["ended_at"] is None for item in assignments) == 1
     assert admin.post(detail + "/actions/reject", json={"note": "Synthetic QA rejection."}).json()["status"] == "rejected"
     assert all(item["ended_at"] for item in admin.get(detail).json()["assignments"])
+
+
+def test_wardless_regular_coverage_with_linked_demo_worker(complaint_factory, monkeypatch):
+    created = complaint_factory(latitude="13.5")
+    staff = uuid4()
+    with engine().connect() as db, db.begin() as transaction:
+        report = one(db, """update civicpulse_demo.reports set is_demo=false where id=:id returning *""",
+                     id=created["id"])
+        sql(db, """insert into civicpulse_demo.users
+            (id,role,name,department_id,is_demo,supabase_auth_id)
+            values (:id,'worker','Temporary Wardless Worker',:department,true,:id)""",
+            id=staff, department=report["department_id"])
+        assert reports.worker_availability(db, report) == (
+            [], "No active workers in Solid Waste Management are configured for regular complaints.")
+        with monkeypatch.context() as hosted:
+            hosted.setattr(settings(), "run_mode", "hosted")
+            hosted.setattr(settings(), "hosted_wardless_worker_ids", (staff,))
+            options, reason = reports.worker_availability(db, report)
+            assert [(worker["id"], worker["department"], worker["workload"]) for worker in options] == [
+                (staff, "Solid Waste Management", 0)]
+            assert reason is None
+            sql(db, "insert into civicpulse_demo.wards(code,name) values ('QA-WARD','Temporary mapped ward')")
+            assert reports.worker_availability(db, report) == (
+                [], "No mapped ward or department-wide coverage is available in Solid Waste Management.")
+        transaction.rollback()
 
 
 def test_guest_rate_limit_and_confident_unrelated_photo(monkeypatch):

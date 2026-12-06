@@ -25,11 +25,14 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
   const [note, setNote] = useState('');
   const [rating, setRating] = useState('');
   const [worker, setWorker] = useState('');
-  const [eligible, setEligible] = useState([]);
+  const [availability, setAvailability] = useState(null);
   const [proof, setProof] = useState(null);
   const [preview, setPreview] = useState('');
   const updating = useRef(false);
   const readVersion = useRef(0);
+  const canAssign = report && !report.follows_duplicate && user.role === 'admin'
+    && ['submitted', 'assigned', 'in_progress', 'reopened'].includes(report.status);
+  const assignedWorker = report?.assigned_worker_id;
 
   useEffect(() => {
     let active = true;
@@ -51,12 +54,22 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
     return () => { active = false; window.clearInterval(interval); };
   }, [id, user.id]);
   useEffect(() => {
-    if (user.role !== 'admin' || !report?.status) return undefined;
+    if (!canAssign) return undefined;
     const controller = new AbortController();
-    api(`/admin/reports/${id}/eligible`, { signal: controller.signal, actor: user.id }).then(setEligible)
-      .catch((err) => { if (err.name !== 'AbortError') setError(err.message); });
-    return () => controller.abort();
-  }, [id, user.id, user.role, report?.status, report?.assigned_worker_id]);
+    async function loadWorkers() {
+      try {
+        const result = await api(`/admin/reports/${id}/eligible?include_reason=true`,
+          { signal: controller.signal, actor: user.id });
+        if (!controller.signal.aborted) setAvailability(result);
+      } catch (err) {
+        if (!controller.signal.aborted) setAvailability({ workers: [], unavailable_reason: err.message });
+      }
+    }
+    setAvailability(null);
+    loadWorkers();
+    const interval = window.setInterval(loadWorkers, 10000);
+    return () => { controller.abort(); window.clearInterval(interval); };
+  }, [id, user.id, canAssign, assignedWorker]);
   useEffect(() => {
     if (!proof) { setPreview(''); return undefined; }
     const url = URL.createObjectURL(proof);
@@ -109,8 +122,8 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
     {error ? <Notice>{error}</Notice> : <Loading />}</>;
   const permitted = report.follows_duplicate ? [] : actions(user.role, report.status);
   const submitting = user.role === 'worker' && report.status === 'in_progress';
-  const canAssign = !report.follows_duplicate && user.role === 'admin'
-    && ['submitted', 'assigned', 'in_progress', 'reopened'].includes(report.status);
+  const eligible = availability?.workers ?? [];
+  const selectedWorker = eligible.some((item) => item.id === worker) ? worker : '';
   const legacy = !report.follows_duplicate && user.role === 'admin' && report.status === 'pending_approval';
   const assessmentByType = Object.fromEntries([...report.assessments].reverse().map((item) => [item.assessment_type, item]));
   const before = report.media.find((media) => media.kind === 'before');
@@ -149,11 +162,14 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
     {(permitted.length > 0 || submitting || canAssign) && <section className="card form-card">
       <h2>{submitting ? 'Submit resolution proof' : 'Complaint actions'}</h2>
       {canAssign && <div className="field-grid assign"><label>Eligible workers
-        <select value={worker} onChange={(event) => setWorker(event.target.value)}><option value="">Select a worker</option>
-          {eligible.filter((item) => item.id !== report.assigned_worker_id).map((item) => <option key={item.id} value={item.id}>
-            {item.name} · {item.workload}/{item.capacity} active</option>)}</select>
-        </label><button type="button" className="button primary" disabled={busy || !worker}
-          onClick={() => run(`/admin/reports/${id}/assignment`, { worker_id: worker }, 'Worker assignment updated.')}>
+        <select value={selectedWorker} disabled={busy || !eligible.length}
+          aria-describedby="worker-availability" onChange={(event) => setWorker(event.target.value)}>
+          <option value="">{eligible.length ? 'Select a worker' : availability ? 'No eligible workers' : 'Checking availability…'}</option>
+          {eligible.map((item) => <option key={item.id} value={item.id}>
+            {item.name} · {item.department} · {item.workload}/{item.capacity} active</option>)}</select>
+          <span id="worker-availability" className="muted" role="status">{availability?.unavailable_reason}</span>
+        </label><button type="button" className="button primary" disabled={busy || !selectedWorker}
+          onClick={() => run(`/admin/reports/${id}/assignment`, { worker_id: selectedWorker }, 'Worker assignment updated.')}>
           {report.assigned_worker_id ? 'Reassign worker' : 'Assign worker'} <ArrowRight size={16} /></button></div>}
       {(permitted.length > 0 || submitting) && <label>{submitting ? 'Resolution remarks (optional)' : 'Note or reason'}<textarea rows={2} value={note} maxLength={1000}
         onChange={(event) => setNote(event.target.value)} placeholder="Add a note for the complaint history" /></label>}

@@ -2,6 +2,7 @@ import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from uuid import UUID
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -25,12 +26,17 @@ class Settings(BaseSettings):
     demo_password: SecretStr = SecretStr("")
     demo_admin_password: SecretStr = SecretStr("")
     guest_demo_mode: bool | None = None
+    hosted_wardless_worker_ids: tuple[UUID, ...] = ()
     browser_origin: str = "http://localhost:5173"
     runtime_dir: Path = ROOT / ".runtime"
 
     @property
     def guest_is_demo(self) -> bool:
         return self.guest_demo_mode if self.guest_demo_mode is not None else self.run_mode == "local"
+
+    @property
+    def wardless_worker_ids(self) -> tuple[UUID, ...]:
+        return self.hosted_wardless_worker_ids if self.run_mode == "hosted" and self.app_env == "development" else ()
 
     def check(self):
         missing = []

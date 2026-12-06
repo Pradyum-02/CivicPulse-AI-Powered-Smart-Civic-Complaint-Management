@@ -155,20 +155,59 @@ def follow_status(db, original, status):
                  select id,status,:state,'Linked complaint status updated.' from updated""", id=original, state=status)
 
 
+WORKER_SCOPE = """(u.is_demo=r.is_demo or (
+    u.is_demo and not r.is_demo and r.ward_id is null and u.ward_id is null
+    and u.supabase_auth_id is not null and u.id=any(cast(:wardless_workers as uuid[]))
+))"""
+WORKER_JURISDICTION = """(u.ward_id is not distinct from r.ward_id and (
+    r.ward_id is not null or not exists (
+        select from civicpulse_demo.wards w where (left(w.code,5)='DEMO-')=r.is_demo)
+))"""
+
+
+def worker_availability(db, report):
+    department = one(db, "select name,active from civicpulse_demo.departments where id=:id",
+                     id=report["department_id"])
+    if not department:
+        return [], "The complaint has no department mapping."
+    name = department["name"]
+    if not department["active"]:
+        return [], f"{name} is inactive."
+
+    candidates = many(db, f"""select u.id,u.name,u.capacity,u.active,
+                  {WORKER_SCOPE} as scope_matches, {WORKER_JURISDICTION} as jurisdiction_matches,
+                  jobs.workload,jobs.other_workload
+              from civicpulse_demo.reports r
+              join civicpulse_demo.users u on u.department_id=r.department_id and u.role='worker'
+              cross join lateral (
+                  select count(*)::int as workload,
+                      count(*) filter (where a.report_id<>r.id)::int as other_workload
+                  from civicpulse_demo.assignments a where a.worker_id=u.id and a.ended_at is null
+              ) jobs
+              where r.id=:id order by jobs.other_workload,u.name,u.id""",
+                      id=report["id"], wardless_workers=list(settings().wardless_worker_ids))
+    stages = (
+        ("active", f"All registered workers in {name} are inactive."),
+        ("scope_matches", f"No active workers in {name} are configured for "
+         f"{'demo' if report['is_demo'] else 'regular'} complaints."),
+        ("jurisdiction_matches", f"No active workers in {name} cover this complaint's jurisdiction."
+         if report["ward_id"] else f"No mapped ward or department-wide coverage is available in {name}."),
+    )
+    if not candidates:
+        return [], f"No registered workers are mapped to {name}."
+    for field, reason in stages:
+        candidates = [worker for worker in candidates if worker[field]]
+        if not candidates:
+            return [], reason
+    available = [
+        {key: worker[key] for key in ("id", "name", "capacity", "workload")} | {"department": name}
+        for worker in candidates if worker["other_workload"] < worker["capacity"]
+    ]
+    return available, None if available else f"All eligible workers in {name} are at capacity."
+
+
 def eligible(db, report):
-    return many(db, """select u.id,u.name,u.capacity,count(a.id)::int as workload
-              from civicpulse_demo.users u
-              join civicpulse_demo.departments d on d.id=u.department_id and d.active
-              left join civicpulse_demo.assignments a on a.worker_id=u.id and a.ended_at is null
-                    and a.report_id<>:report
-              where u.role='worker' and u.active and u.department_id=:department
-                and u.ward_id is not distinct from cast(:ward as uuid)
-                and u.is_demo=:demo
-                and (cast(:ward as uuid) is not null or (:demo and not exists (
-                    select from civicpulse_demo.wards where left(code,5)='DEMO-')))
-              group by u.id having count(a.id)<u.capacity
-              order by workload,u.name,u.id""", report=report["id"], department=report["department_id"],
-                ward=report["ward_id"], demo=report["is_demo"])
+    return worker_availability(db, report)[0]
 
 
 def assign(db, report, worker, actor_id):
@@ -179,25 +218,24 @@ def assign(db, report, worker, actor_id):
                set assigned_worker_id=:worker,status='assigned',updated_at=now() where id=:id""",
         worker=worker, id=report["id"])
     history(db, report["id"], actor_id, report["status"], "assigned",
-            "Assigned by an administrator." if actor_id else "Automatically assigned by workload and ward.")
+            "Assigned by an administrator." if actor_id else "Automatically assigned by department coverage and workload.")
     follow_status(db, report["id"], "assigned")
 
 
 def retry_assignments():
     with engine().begin() as db:
         routing_lock(db)
-        queued = many(db, """select r.* from civicpulse_demo.reports r
+        queued = many(db, f"""select r.* from civicpulse_demo.reports r
                 join civicpulse_demo.departments d on d.id=r.department_id and d.active
                 where r.status in ('submitted','reopened') and r.assigned_worker_id is null
-                  and not r.follows_duplicate and (r.ward_id is not null or (r.is_demo and not exists (
-                    select from civicpulse_demo.wards where left(code,5)='DEMO-')))
+                  and not r.follows_duplicate
                   and exists (select from civicpulse_demo.users u where u.role='worker' and u.active
-                    and u.department_id=r.department_id and u.ward_id is not distinct from r.ward_id
-                    and u.is_demo=r.is_demo
+                    and u.department_id=r.department_id and {WORKER_SCOPE} and {WORKER_JURISDICTION}
                     and u.capacity>(select count(*) from civicpulse_demo.assignments a
                                     where a.worker_id=u.id and a.ended_at is null))
                 order by case r.priority when 'critical' then 0 when 'high' then 1 when 'medium' then 2 else 3 end,
-                  r.created_at,r.id limit 20 for update of r skip locked""")
+                  r.created_at,r.id limit 20 for update of r skip locked""",
+                      wardless_workers=list(settings().wardless_worker_ids))
         for report in queued:
             if workers := eligible(db, report):
                 assign(db, report, workers[0]["id"], None)

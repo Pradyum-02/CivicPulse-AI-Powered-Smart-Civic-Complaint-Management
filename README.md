@@ -82,7 +82,7 @@ Save the guest tracking number and the separate private confirmation key from th
 
 Workers submit an after-photo from their own assignment. The automated checks compare scene features and look for evidence that the specific issue has cleared. A verified photo goes to citizen confirmation. A failed check keeps the complaint open and asks for a clearer photo showing the original surroundings. An administrator can recheck legacy repairs, approve a legacy exception with an audit note or return it for new evidence.
 
-Routing matches scope, department, ward and active workload. An unmapped ordinary complaint waits for an administrator to address the coverage gap. In a demo-only deployment with no mapped demo wards, the existing wardless demo workers can receive demo complaints in their own department.
+Routing matches scope, department, ward and active workload. Where the relevant ward map is empty, a wardless worker can cover their department. For hosted development, `HOSTED_WARDLESS_WORKER_IDS` can list the UUIDs of linked demo workers explicitly authorized to handle regular, wardless complaints in their own department. Once regular wards are configured, complaints outside those wards wait for coverage.
 
 ## Project structure and tests
 
