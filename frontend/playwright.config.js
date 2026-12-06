@@ -9,7 +9,7 @@ export default defineConfig({
   timeout: 75000,
   workers: 1,
   use: {
-    baseURL: running?.FrontendUrl || 'http://localhost:5173',
+    baseURL: process.env.CIVICPULSE_PLAYWRIGHT_URL || running?.FrontendUrl || 'http://localhost:5173',
     channel: 'chrome',
     actionTimeout: 12000,
     screenshot: 'only-on-failure',

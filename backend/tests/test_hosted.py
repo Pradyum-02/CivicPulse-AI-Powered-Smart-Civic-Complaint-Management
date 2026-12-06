@@ -50,6 +50,7 @@ def test_live_hosted_storage_upload_and_private_read():
     photo = photo_from_bytes(fixture_photo(98), "image/png")
     try:
         storage.upload(path, photo.jpeg)
+        assert storage.download(path) == photo.jpeg
         signed_url = storage.signed(path)
         response = httpx.get(signed_url)
         assert response.is_success and response.content == photo.jpeg

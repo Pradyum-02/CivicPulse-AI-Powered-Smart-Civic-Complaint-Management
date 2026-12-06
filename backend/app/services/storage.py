@@ -55,6 +55,17 @@ def upload(path, content):
         out.write(content)
 
 
+def download(path):
+    validate_path(path)
+    cfg = settings()
+    if cfg.run_mode == "hosted":
+        return remote("GET", f"object/authenticated/{cfg.supabase_storage_bucket}/{quote(path)}").content
+    try:
+        return local_path(path).read_bytes()
+    except OSError:
+        raise HTTPException(503, "Original evidence is temporarily unavailable.") from None
+
+
 def cleanup(path):
     try:
         validate_path(path)

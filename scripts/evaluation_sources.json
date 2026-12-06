@@ -1,0 +1,318 @@
+{
+  "sources": [
+    {
+      "name": "pothole-3",
+      "title": "Potholes road",
+      "creator": "joegoauk73",
+      "license": "https://creativecommons.org/licenses/by-sa/2.0/",
+      "source": "https://www.flickr.com/photos/95914901@N08/43014511811",
+      "thumbnail": "https://api.openverse.org/v1/images/a875f7df-ee49-4e44-911c-cef250f694b4/thumb/",
+      "split": "holdout"
+    },
+    {
+      "name": "pothole-5",
+      "title": "Potholes road",
+      "creator": "joegoauk73",
+      "license": "https://creativecommons.org/licenses/by-sa/2.0/",
+      "source": "https://www.flickr.com/photos/95914901@N08/43316751322",
+      "thumbnail": "https://api.openverse.org/v1/images/6027685f-03bb-4f2c-b0fc-0bd05ea2131b/thumb/",
+      "split": "holdout"
+    },
+    {
+      "name": "dump-9",
+      "title": "Garbage piling up",
+      "creator": "InOutPeaceProject",
+      "license": "https://creativecommons.org/licenses/by-sa/2.0/",
+      "source": "https://www.flickr.com/photos/93485852@N05/8596302035",
+      "thumbnail": "https://api.openverse.org/v1/images/bd428cf0-660e-4508-945a-36c6d11ce2f1/thumb/",
+      "split": "holdout"
+    },
+    {
+      "name": "leak-3",
+      "title": "Water Main Break",
+      "creator": "MTAPhotos",
+      "license": "https://creativecommons.org/licenses/by/2.0/",
+      "source": "https://www.flickr.com/photos/61135621@N03/16911579078",
+      "thumbnail": "https://api.openverse.org/v1/images/508c9db4-db35-4a98-82c9-3aab1285acad/thumb/",
+      "split": "holdout"
+    },
+    {
+      "name": "drain-5",
+      "title": "Flooding from blocked drains after rain",
+      "creator": "Alan Stanton",
+      "license": "https://creativecommons.org/licenses/by-sa/2.0/",
+      "source": "https://www.flickr.com/photos/53921762@N00/7457284008",
+      "thumbnail": "https://api.openverse.org/v1/images/e9446430-8012-480f-93ff-72e39878b7a6/thumb/",
+      "split": "holdout"
+    },
+    {
+      "name": "toilet-1",
+      "title": "dirty toilet",
+      "creator": "jenschapter3",
+      "license": "https://creativecommons.org/licenses/by/2.0/",
+      "source": "https://www.flickr.com/photos/33125787@N00/2440293508",
+      "thumbnail": "https://api.openverse.org/v1/images/facd6f8b-1c92-4809-afcc-d7cd7b4a0851/thumb/",
+      "split": "holdout"
+    },
+    {
+      "name": "toilet-3",
+      "title": "Dirty toilet",
+      "creator": "claytron",
+      "license": "https://creativecommons.org/licenses/by-sa/2.0/",
+      "source": "https://www.flickr.com/photos/87836984@N00/385717357",
+      "thumbnail": "https://api.openverse.org/v1/images/4969c281-f3b3-4d99-a8f9-c8b0e43f6e0d/thumb/",
+      "split": "holdout"
+    },
+    {
+      "name": "object-1",
+      "title": "Kitchen stuff",
+      "creator": "Ed.ward",
+      "license": "https://creativecommons.org/licenses/by-sa/2.0/",
+      "source": "https://www.flickr.com/photos/44423341@N00/5740795865",
+      "thumbnail": "https://api.openverse.org/v1/images/1136e21d-3413-4917-a59b-63ed50d0831a/thumb/",
+      "split": "holdout"
+    },
+    {
+      "name": "object-4",
+      "title": "Large Order Of Toast",
+      "creator": "JD Hancock",
+      "license": "https://creativecommons.org/licenses/by/2.0/",
+      "source": "https://www.flickr.com/photos/83346641@N00/3760104591",
+      "thumbnail": "https://api.openverse.org/v1/images/f1012baa-f0de-4bf4-af9d-fd8beb88297c/thumb/",
+      "split": "holdout"
+    },
+    {
+      "name": "selfie-1",
+      "title": "Airplane toilet selfie with my new camera: Fuji X100S",
+      "creator": "Kristoffer Trolle",
+      "license": "https://creativecommons.org/licenses/by/2.0/",
+      "source": "https://www.flickr.com/photos/126744325@N07/14712178869",
+      "thumbnail": "https://api.openverse.org/v1/images/ca8a811f-e50f-45ff-ad29-0b2787e3c5b1/thumb/",
+      "split": "holdout"
+    },
+    {
+      "name": "selfie-5",
+      "title": "Fairphone Selfie",
+      "creator": "celesteh",
+      "license": "https://creativecommons.org/licenses/by/2.0/",
+      "source": "https://www.flickr.com/photos/27283274@N00/15026479387",
+      "thumbnail": "https://api.openverse.org/v1/images/a22dc577-dce7-44fd-931c-62aa52f569cc/thumb/",
+      "split": "holdout"
+    },
+    {
+      "name": "screenshot-2",
+      "title": "Ubuntu screenshot",
+      "creator": "rutlo",
+      "license": "https://creativecommons.org/licenses/by/2.0/",
+      "source": "https://www.flickr.com/photos/26809429@N02/3131619395",
+      "thumbnail": "https://api.openverse.org/v1/images/b9eb7788-5abb-4afd-ba57-3f9395c7ab38/thumb/",
+      "split": "holdout"
+    },
+    {
+      "name": "screenshot-3",
+      "title": "Ubuntu Screenshot",
+      "creator": "shauser",
+      "license": "https://creativecommons.org/licenses/by/2.0/",
+      "source": "https://www.flickr.com/photos/73993978@N00/3966150470",
+      "thumbnail": "https://api.openverse.org/v1/images/be593df6-8339-425d-972e-cbc8013fc67e/thumb/",
+      "split": "holdout"
+    },
+    {
+      "name": "rp2-0",
+      "title": "Before and After Pothole Fix",
+      "creator": "samsaundersbristol",
+      "license": "https://creativecommons.org/licenses/by-sa/2.0/",
+      "source": "https://www.flickr.com/photos/59993138@N00/17035986517",
+      "thumbnail": "https://api.openverse.org/v1/images/b2503f6d-7abd-42c0-b1d9-e8303fd23f86/thumb/",
+      "split": "calibration or workflow",
+      "crops": {
+        "roads-before.jpg": [
+          0,
+          91,
+          600,
+          384
+        ],
+        "roads-after.jpg": [
+          0,
+          487,
+          600,
+          772
+        ]
+      },
+      "use": "Crop labels from a single licensed image of a real pothole before and after repair."
+    },
+    {
+      "name": "cleanpair-3",
+      "title": "Before and After Sunday’s #leithersdontlitter pickup. So much fun! #Repost @leithersdontlitter with @get_repost ・・・ What a difference. Today's cleanup at @marineparadegraffitiwall was a great example.of #teamwork. #leithersdontlitter #litter #leith #rubbi",
+      "creator": "Ewan McIntosh",
+      "license": "https://creativecommons.org/licenses/by-nc/2.0/",
+      "source": "https://www.flickr.com/photos/91712888@N00/29650150647",
+      "thumbnail": "https://api.openverse.org/v1/images/1048128c-d459-4d88-8b1c-09daa6ca88ba/thumb/",
+      "split": "calibration or workflow",
+      "crops": {
+        "waste-before.jpg": [
+          0,
+          0,
+          500,
+          265
+        ],
+        "waste-after.jpg": [
+          0,
+          312,
+          500,
+          500
+        ]
+      },
+      "use": "Crop each half of a genuine litter cleanup pair. CC BY-NC, QA use only."
+    },
+    {
+      "name": "pothole-2",
+      "title": "Potholes road",
+      "creator": "joegoauk73",
+      "license": "https://creativecommons.org/licenses/by-sa/2.0/",
+      "source": "https://www.flickr.com/photos/95914901@N08/43316753172",
+      "thumbnail": "https://api.openverse.org/v1/images/2cc02c49-3f8b-48c1-ac7e-eec9f10c9266/thumb/",
+      "split": "calibration or workflow"
+    },
+    {
+      "name": "nightwork-3",
+      "title": "Preparing to repair a pothole on I-205",
+      "creator": "OregonDOT",
+      "license": "https://creativecommons.org/licenses/by/2.0/",
+      "source": "https://www.flickr.com/photos/28364885@N02/53483188374",
+      "thumbnail": "https://api.openverse.org/v1/images/6d54ba42-37f5-4996-b1ef-a96760d3b096/thumb/",
+      "split": "calibration or workflow"
+    },
+    {
+      "name": "garbage-0",
+      "title": "Flytipped Builders Material on the Old Shaston Drove",
+      "creator": "Maigheach-gheal",
+      "license": "https://creativecommons.org/licenses/by-sa/2.0/",
+      "source": "https://www.geograph.org.uk/photo/310838",
+      "thumbnail": "https://api.openverse.org/v1/images/d5044a73-5bed-41c3-8a24-0f4fb8dbc164/thumb/",
+      "split": "calibration or workflow"
+    },
+    {
+      "name": "drain-0",
+      "title": "Blocked Drain Gully - Parkland Road N22",
+      "creator": "Alan Stanton",
+      "license": "https://creativecommons.org/licenses/by-sa/2.0/",
+      "source": "https://www.flickr.com/photos/53921762@N00/4623958859",
+      "thumbnail": "https://api.openverse.org/v1/images/de40b4d9-ed1a-4a02-af22-e5a0759631a6/thumb/",
+      "split": "calibration or workflow"
+    },
+    {
+      "name": "selfie-0",
+      "title": "selfie",
+      "creator": "Sean MacEntee",
+      "license": "https://creativecommons.org/licenses/by/2.0/",
+      "source": "https://www.flickr.com/photos/18090920@N07/16278719632",
+      "thumbnail": "https://api.openverse.org/v1/images/59fb135e-a28d-46b1-9a8f-94b68547d82e/thumb/",
+      "split": "calibration or workflow"
+    },
+    {
+      "name": "water_leak-0",
+      "title": "Leaking drain Wightman Road N4",
+      "creator": "Alan Stanton",
+      "license": "https://creativecommons.org/licenses/by-sa/2.0/",
+      "source": "https://www.flickr.com/photos/53921762@N00/4417289822",
+      "thumbnail": "https://api.openverse.org/v1/images/6546a62c-07c3-4c40-8019-9928de73760d/thumb/",
+      "split": "calibration or workflow"
+    }
+  ],
+  "holdout": {
+    "pothole-3.jpg": "pothole",
+    "pothole-5.jpg": "pothole",
+    "dump-9.jpg": "garbage",
+    "leak-3.jpg": "water_leak",
+    "drain-5.jpg": "sewage",
+    "toilet-1.jpg": "public_toilet",
+    "toilet-3.jpg": "public_toilet",
+    "dim-pothole.jpg": "pothole",
+    "object-1.jpg": "invalid",
+    "object-4.jpg": "invalid",
+    "selfie-1.jpg": "invalid",
+    "selfie-5.jpg": "invalid",
+    "screenshot-2.jpg": "invalid",
+    "screenshot-3.jpg": "invalid",
+    "black.png": "invalid",
+    "white.png": "invalid",
+    "blank.png": "invalid",
+    "spot.png": "invalid",
+    "blur.jpg": "invalid",
+    "corrupt.jpg": "invalid"
+  },
+  "duplicate_pairs": [
+    [
+      "pothole-3.jpg",
+      "pothole-3.jpg",
+      true
+    ],
+    [
+      "pothole-3.jpg",
+      "duplicate.jpg",
+      true
+    ],
+    [
+      "pothole-3.jpg",
+      "pothole-5.jpg",
+      false
+    ],
+    [
+      "dump-9.jpg",
+      "garbage-0.jpg",
+      false
+    ]
+  ],
+  "repair_pairs": [
+    [
+      "roads-before.jpg",
+      "roads-after.jpg",
+      "pothole",
+      true,
+      "real calibration"
+    ],
+    [
+      "waste-before.jpg",
+      "waste-after.jpg",
+      "garbage",
+      true,
+      "real exploratory"
+    ],
+    [
+      "roads-before.jpg",
+      "roads-before.jpg",
+      "pothole",
+      false,
+      "unchanged"
+    ],
+    [
+      "roads-before.jpg",
+      "pothole-5.jpg",
+      "pothole",
+      false,
+      "unrelated same category"
+    ],
+    [
+      "waste-before.jpg",
+      "garbage-0.jpg",
+      "garbage",
+      false,
+      "unrelated same category"
+    ],
+    [
+      "roads-before.jpg",
+      "object-1.jpg",
+      "pothole",
+      false,
+      "unrelated object"
+    ],
+    [
+      "roads-before.jpg",
+      "blur.jpg",
+      "pothole",
+      false,
+      "synthetic blur"
+    ]
+  ]
+}

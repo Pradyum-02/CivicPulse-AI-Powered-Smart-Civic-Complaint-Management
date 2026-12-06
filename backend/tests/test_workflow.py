@@ -8,8 +8,11 @@ from app.core.config import settings
 from app.core.db import engine, many, one, sql
 from app.core.rate_limit import RateLimiter
 from app.ai.images import Classifier, photo_from_bytes
+from app.ai.evidence import intake_assessment, result
+from app.api import guest as guest_api, reports as reports_api
 from app.main import app
 from app.seed import fixture_photo
+from app.services import reports
 from app.services.storage import cleanup
 
 
@@ -42,15 +45,33 @@ def accounts():
 
 
 @pytest.fixture
-def complaint_factory(accounts):
+def deterministic_assessments(monkeypatch):
+    # Synthetic inputs isolate workflow and database behavior. The real classifier is evaluated separately.
+    road_hash = photo_from_bytes(fixture_photo(901), "image/png").sha256
+
+    def intake(_classifier, photo):
+        return result("accepted", "Fixture photo accepted.", label="pothole" if photo.sha256 == road_hash else "garbage")
+
+    def repair(_classifier, _original, after, category, original_sha):
+        if after.sha256 == original_sha:
+            return result("reuse", "Upload a new photo.")
+        return result("verified", "Fixture repair verified.", label=category)
+
+    monkeypatch.setattr(reports_api, "intake_assessment", intake)
+    monkeypatch.setattr(guest_api, "intake_assessment", intake)
+    monkeypatch.setattr(reports, "verify_repair", repair)
+
+
+@pytest.fixture
+def complaint_factory(accounts, deterministic_assessments):
     created = []
 
     def make(number=37, latitude="12.950", category="garbage"):
         result = accounts["citizen"].post("/api/reports", data={
             "title": f"QA test complaint {uuid4().hex[:8]}",
-            "description": "An explicitly synthetic complaint created by an automated test.",
+            "phone": "5557770011",
             "latitude": latitude, "longitude": "77.560", "category": category,
-        }, files={"photo": ("issue.png", fixture_photo(number), "image/png")})
+        }, files={"photo": ("issue.png", fixture_photo(901 if category == "pothole" else number), "image/png")})
         assert result.status_code == 201, result.text
         data = result.json()
         created.append(data["id"])
@@ -104,17 +125,16 @@ def test_registration_and_revoked_session():
         client.close()
 
 
-def test_validation_inference_and_manual_fallback(accounts, tmp_path):
+def test_validation_and_model_unavailability(accounts, tmp_path):
     citizen = accounts["citizen"]
     assert citizen.post("/api/analysis", files={"photo": ("bad.png", b"invalid", "image/png")}).status_code == 422
     assert citizen.post("/api/analysis", files={"photo": ("bad.gif", fixture_photo(37), "image/gif")}).status_code == 415
     assert citizen.post("/api/analysis", files={"photo": ("bad.jpg", fixture_photo(37), "image/jpeg")}).status_code == 415
     result = citizen.post("/api/analysis", files={"photo": ("image.png", fixture_photo(37), "image/png")})
     assert result.status_code == 200, result.text
-    assert result.json()["model_name"].startswith("CLIP")
-    assert 0 <= result.json()["confidence"] <= 1
-    fallback = Classifier(tmp_path).assess(photo_from_bytes(fixture_photo(37), "image/png"))
-    assert fallback["decision"] == "manual_review" and fallback["confidence"] is None
+    assert set(result.json()) == {"decision", "predicted_label", "explanation"}
+    fallback = intake_assessment(Classifier(tmp_path), photo_from_bytes(fixture_photo(37), "image/png"))
+    assert fallback["decision"] in {"unavailable", "invalid"} and fallback["confidence"] is None
 
 
 def test_resolution_and_reopening(accounts, complaint_factory):
@@ -134,28 +154,32 @@ def test_resolution_and_reopening(accounts, complaint_factory):
         assert accounts[other].get(url).status_code == 404
         assert accounts[other].get(media_url).status_code == 404
     assert citizen.post(url + "/actions/start", json={}).status_code == 403
-    assert admin.post(url + "/actions/approve", json={}).status_code == 409
+    assert admin.post(url + "/actions/approve", json={"note": "QA exception"}).status_code == 409
     assert worker.post(url + "/actions/start", json={}).json()["status"] == "in_progress"
     bad_proof = {"photo": ("same.png", fixture_photo(37), "image/png")}
     assert worker.post(url + "/proof", files=bad_proof).status_code == 422
     proof = {"photo": ("after.png", fixture_photo(37, after=True), "image/png")}
-    assert worker.post(url + "/proof", files=proof).json()["status"] == "pending_approval"
-    assert admin.post(url + "/actions/return", json={"note": "Retake the proof."}).json()["status"] == "in_progress"
-    assert worker.post(url + "/proof", files=proof).status_code == 200
-    assert admin.post(url + "/actions/approve", json={}).json()["status"] == "pending_confirmation"
-    assert citizen.post(url + "/actions/reopen", json={"note": "Needs additional work."}).json()["status"] == "reopened"
+    assert worker.post(url + "/proof", files=proof).json()["status"] == "pending_confirmation"
+    assert worker.post(url + "/proof", files=proof).status_code == 409
+    assert worker.post(url + "/actions/confirm", json={}).status_code == 403
+    review_id = citizen.get(url).json()["review_id"]
+    assert citizen.post(url + "/actions/reopen", json={"review_id": review_id}).json()["status"] == "reopened"
     assert worker.post(url + "/actions/start", json={}).status_code == 200
     assert worker.post(url + "/proof", files=proof).status_code == 200
-    assert admin.post(url + "/actions/approve", json={}).status_code == 200
-    assert citizen.post(url + "/actions/confirm", json={"rating": 5}).json()["status"] == "resolved"
+    assert citizen.post(url + "/actions/confirm", json={"review_id": review_id}).status_code == 409
+    new_review = citizen.get(url).json()["review_id"]
+    confirmation = {"rating": 5, "review_id": new_review}
+    for _ in range(2):
+        assert citizen.post(url + "/actions/confirm", json=confirmation).json()["status"] == "resolved"
     track = TestClient(app).get(f"/api/track/{created['tracking_code']}").json()
     assert set(track) == {"tracking_code", "status", "created_at", "updated_at", "resolved_at",
-                          "category", "department", "submission_type", "history"}
+                          "category", "department", "submission_type", "history", "follows_duplicate"}
     assert all(set(event) == {"new_status", "created_at"} for event in track["history"])
     assert track["status"] == "resolved"
     detail = admin.get(url).json()
     assert detail["assignments"][0]["ended_at"]
     assert detail["feedback"][0]["confirmed"] is True
+    assert len(detail["feedback"]) == 2
     assert detail["resolved_at"]
     assert any(item["assessment_type"] == "resolution" for item in detail["assessments"])
 
@@ -166,13 +190,13 @@ def test_duplicates_and_ward_restrictions(accounts, complaint_factory):
     distant = complaint_factory(number=48, latitude="13.5")
     another_category = complaint_factory(number=48, category="pothole")
     assert first["possible_duplicate"] is False
-    assert near["possible_duplicate"] is True
+    assert near["possible_duplicate"] is True and near["linked"] is True
     assert distant["possible_duplicate"] is False
     assert distant["status"] == "submitted"
     assert another_category["possible_duplicate"] is False
     worker = accounts["roads"].get("/api/auth/me").json()["id"]
     assert accounts["admin"].post(f"/api/admin/reports/{near['id']}/assignment",
-                                    json={"worker_id": worker}).status_code == 422
+                                    json={"worker_id": worker}).status_code == 409
 
 
 def test_capacity_under_concurrent_submissions(accounts, complaint_factory):
@@ -184,7 +208,7 @@ def test_capacity_under_concurrent_submissions(accounts, complaint_factory):
             capacity=before+1, id=worker["id"])
     try:
         with ThreadPoolExecutor(max_workers=2) as jobs:
-            results = list(jobs.map(complaint_factory, [61, 62]))
+            results = list(jobs.map(complaint_factory, [61, 62], ["12.950", "12.953"]))
         assert sorted(item["status"] for item in results) == ["assigned", "submitted"]
     finally:
         with engine().begin() as db:
@@ -309,9 +333,8 @@ def test_admin_reassignment_and_rejection(accounts, alternate_road_worker, compl
 
 def test_guest_rate_limit_and_confident_unrelated_photo(monkeypatch):
     client = TestClient(app)
-    real = app.state.classifier.assess
-    outcome = real(photo_from_bytes(fixture_photo(37), "image/png")) | {"decision": "unsupported"}
-    monkeypatch.setattr(app.state.classifier, "assess", lambda _photo: outcome)
+    monkeypatch.setattr(guest_api, "intake_assessment",
+                        lambda *_: result("unsupported", "The photo is unrelated to a civic issue."))
     form = {"name": "Synthetic QA Guest", "phone": "5551234567", "category": "garbage",
             "latitude": "12.9523", "longitude": "77.5582"}
     files = {"photo": ("guest.png", fixture_photo(37), "image/png")}
@@ -323,7 +346,7 @@ def test_guest_rate_limit_and_confident_unrelated_photo(monkeypatch):
     client.close()
 
 
-def test_guest_submission_privacy_and_confirmation(accounts):
+def test_guest_submission_privacy_and_confirmation(accounts, deterministic_assessments):
     from hashlib import sha256
 
     client = TestClient(app)
@@ -338,7 +361,7 @@ def test_guest_submission_privacy_and_confirmation(accounts):
     assert client.post("/api/guest/reports", data=form,
                        files={"photo": ("guest.png", b"corrupt", "image/png")}).status_code == 422
     analysis = client.post("/api/guest/analysis", files=files).json()
-    assert analysis["model_name"].startswith("CLIP") and 0 <= analysis["confidence"] <= 1
+    assert analysis["decision"] == "accepted" and "confidence" not in analysis
     made = []
     try:
         for phone in (form["phone"], "555 123 4567"):
@@ -354,7 +377,7 @@ def test_guest_submission_privacy_and_confirmation(accounts):
         assert public["status"] == "assigned"
         assert public["submission_type"] == "guest"
         assert set(public) == {"tracking_code", "status", "created_at", "updated_at", "resolved_at",
-                               "category", "department", "submission_type", "history"}
+                               "category", "department", "submission_type", "history", "follows_duplicate"}
         assert all(set(event) == {"new_status", "created_at"} for event in public["history"])
         with engine().connect() as db:
             row = one(db, """select r.id,r.citizen_id,r.guest_phone,r.guest_tracking_token_hash,
@@ -362,9 +385,9 @@ def test_guest_submission_privacy_and_confirmation(accounts):
                       join civicpulse_demo.users u on u.id=r.assigned_worker_id where r.tracking_code=:code""",
                       code=created["tracking_code"])
         assert row["citizen_id"] is None and row["guest_phone"] == "+919876509999"
-        assert row["guest_tracking_token_hash"] == sha256(created["confirmation_key"].encode()).hexdigest()
+        assert row["guest_tracking_token_hash"] == sha256(created["confirmation_key"].replace("-", "").encode()).hexdigest()
         assert row["worker"] == "Demo Waste Worker"
-        worker, admin = accounts["waste"], accounts["admin"]
+        worker = accounts["waste"]
         path = f"/api/reports/{row['id']}"
         assert accounts["citizen"].get(path).status_code == 404
         assert client.post(tracking_path + "/resolution", json={
@@ -373,18 +396,22 @@ def test_guest_submission_privacy_and_confirmation(accounts):
         assert client.post(tracking_path + "/resolution", json={
             "confirmation_key": created["confirmation_key"], "decision": "confirm",
         }).status_code == 409
+        original = client.post(tracking_path + "/evidence", json={"confirmation_key": created["confirmation_key"]})
+        assert original.json().keys() == {"before", "review_id"}
         assert worker.post(path + "/actions/start", json={}).status_code == 200
         assert worker.post(path + "/proof", files={
             "photo": ("after.png", fixture_photo(37, after=True), "image/png"),
         }).status_code == 200
-        assert admin.post(path + "/actions/approve", json={}).status_code == 200
         photos = client.post(tracking_path + "/evidence", json={"confirmation_key": created["confirmation_key"]})
-        assert set(photos.json()) == {"before", "after"}
+        assert set(photos.json()) == {"before", "after", "review_id"}
         assert client.get(photos.json()["after"]).headers["content-type"] == "image/jpeg"
-        assert client.post(tracking_path + "/resolution", json={
-            "confirmation_key": created["confirmation_key"], "decision": "confirm", "rating": 5,
-        }).json()["status"] == "resolved"
+        response = {"confirmation_key": created["confirmation_key"], "decision": "confirm", "rating": 5,
+                    "review_id": photos.json()["review_id"]}
+        for _ in range(2):
+            assert client.post(tracking_path + "/resolution", json=response).json()["status"] == "resolved"
         assert client.get(tracking_path).json()["history"][-1]["new_status"] == "resolved"
+        followed = client.get("/api/track/" + duplicate["tracking_code"]).json()
+        assert followed["follows_duplicate"] is True and followed["status"] == "resolved"
         with engine().connect() as db:
             saved = one(db, """select citizen_id,submission_type,confirmed from civicpulse_demo.feedback
                                where report_id=:id""", id=row["id"])

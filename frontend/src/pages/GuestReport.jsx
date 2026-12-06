@@ -15,6 +15,7 @@ function Receipt({ receipt, onTrack, onHome }) {
   return <section className="card form-card receipt-card">
     <span className="section-icon"><CircleCheck size={23} /></span>
     <h1>Complaint submitted successfully.</h1>
+    {receipt.linked && <p>This report was linked to an existing complaint. Use your tracking number to follow its progress.</p>}
     <div className="receipt-field"><strong>Your tracking number</strong>
       <code>{receipt.tracking_code}</code>
       <button type="button" className="button secondary" onClick={() => copy(receipt.tracking_code, 'Tracking number')}>

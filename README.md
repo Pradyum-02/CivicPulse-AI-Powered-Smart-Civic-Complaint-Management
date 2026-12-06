@@ -2,7 +2,7 @@
 
 **Smart Civic Issue Reporting & Resolution System**
 
-CivicPulse lets guests and registered citizens report an issue from a phone. Workers receive assignments, administrators review repair evidence, and the person who submitted the complaint confirms or reopens it. The React and Vite browser app uses FastAPI, PostgreSQL, PostGIS, private image storage and a local image classifier.
+CivicPulse lets guests and registered citizens report an issue from a phone. Image checks run locally before intake. Eligible workers receive assignments and submit repair photos for automatic verification. The original reporter confirms the repair or reopens the complaint. Administrators monitor queues, capacity, overdue work and legacy exceptions.
 
 ## Run on Windows
 
@@ -74,23 +74,28 @@ These logins belong to the local database. Their shared password is generated du
 
 The local seed includes two synthetic wards, 12 synthetic complaints and four waste collection records. Coordinates **12.9512, 77.5563** fall within the Central Demo Ward. A garbage report there can route to `demo-waste` while that worker has capacity.
 
-## Guest flow
+## Reporting and resolution
 
-Choose **Report an Issue**, enter a name and mobile number, upload a photo and choose the location by map, coordinates or browser geolocation. You can correct the location before sending. After submission, save the tracking number and the separate private confirmation key. The public tracking page shows the category, department and status timeline. Once the administrator approves the repair, use the private key to view the photos and confirm or reopen the complaint.
+Choose **Report an Issue**, upload a clear photo, choose a category and select a location by map, coordinates or geolocation. A guest enters a name and mobile number. A signed-in citizen's name and saved mobile number are prefilled. An older account can save its mobile number with its first submission. The description is optional.
 
-The deployment’s guest scope determines which workers are eligible. Demo and ordinary complaint queues match workers in their own scope, category department and ward.
+Save the guest tracking number and the separate private confirmation key from the receipt. The public timeline shows progress. The key unlocks the original photo and, once a repair is verified, the after-photo and the confirmation controls. Earlier tracking codes and keys continue to work. Linked duplicates have their own tracking number and follow the original complaint’s progress.
+
+Workers submit an after-photo from their own assignment. The automated checks compare scene features and look for evidence that the specific issue has cleared. A verified photo goes to citizen confirmation. A failed check keeps the complaint open and asks for a clearer photo showing the original surroundings. An administrator can recheck legacy repairs, approve a legacy exception with an audit note or return it for new evidence.
+
+Routing matches scope, department, ward and active workload. An unmapped ordinary complaint waits for an administrator to address the coverage gap. In a demo-only deployment with no mapped demo wards, the existing wardless demo workers can receive demo complaints in their own department.
 
 ## Project structure and tests
 
 - `frontend/src` contains pages, shared components, the portal layout and the API client. Playwright runs the registered, guest and mobile browser flows in `frontend/tests`.
 - `backend/app` contains API routes, configuration, database and session code, complaint and Auth services, and local inference.
 - `supabase/migrations` contains the versioned schema. `scripts` contains Windows startup, model setup, administrator provisioning and browser result verification.
-- `docs` contains [database architecture](docs/DATABASE_ARCHITECTURE.md) and the [Phase 2 test report](docs/TEST_REPORT.md). `.vscode/settings.json` excludes generated runtime folders in the project Explorer.
+- `docs` contains the database architecture and test report. The evaluation script downloads attributed fixtures into the ignored runtime directory. [Database architecture](docs/DATABASE_ARCHITECTURE.md) · [Test report](docs/TEST_REPORT.md)
 
 Run tests after starting the local profile.
 
 ```powershell
 $env:CIVICPULSE_ENV_FILE = (Resolve-Path .runtime\local.env).Path
+.\.venv\Scripts\python.exe .\scripts\evaluate_evidence.py --prepare-only
 Push-Location backend
 ..\.venv\Scripts\python.exe -m pytest -q
 Pop-Location
@@ -104,10 +109,12 @@ Pop-Location
 
 The browser verifier reads both completed test records from PostgreSQL before removing their synthetic rows and photo files. For the live hosted checks, run `pytest -q -rs tests/test_hosted.py` from `backend` with the hosted environment selected and the required private configuration supplied.
 
+Run `..\.venv\Scripts\python.exe ..\scripts\evaluate_evidence.py` from `backend` to reproduce the CPU benchmark. The manifest records licensing, source images, crops and the distinction between real pictures and generated inputs. [Evaluation fixture manifest](scripts/evaluation_sources.json)
+
 `tests/test_supabase_roles.py` combines real hosted Auth with temporary role and assignment records in the local test database. Pass the shared password as `CIVICPULSE_LIVE_AUTH_PASSWORD` and the three email mappings as a JSON object in `CIVICPULSE_LIVE_AUTH_ACCOUNTS` with keys `admin`, `officer`, and `worker`. The tests remove their temporary database rows.
 
 ## Attribution
 
 CivicPulse independently implements the documented workflows of [JanSetu-Swachh](https://github.com/p3iyanshu/JanSetu-Swachh) by Team JanSetu at Presidency University, Bengaluru, led by Priyanshu Choudhary. The upstream repository listed no reuse license at the inspected commit.
 
-The CPU classifier uses the [MIT-licensed CLIP ViT-B/32 ONNX model](https://huggingface.co/Xenova/clip-vit-base-patch32). Setup downloads the pinned model files and verifies their SHA-256 checksums. See the [OpenAI CLIP license](LICENSE-CLIP.txt). The location picker uses [OpenStreetMap](https://www.openstreetmap.org/copyright).
+The CPU classifier uses pinned, quantized CLIP ViT-B/32 weights with ONNX Runtime. OpenCV measures image quality and matches scene geometry. Setup verifies the model files against their pinned SHA-256 checksums. The location picker uses OpenStreetMap. [ONNX model](https://huggingface.co/Xenova/clip-vit-base-patch32) · [OpenAI CLIP license](LICENSE-CLIP.txt) · [OpenStreetMap attribution](https://www.openstreetmap.org/copyright)

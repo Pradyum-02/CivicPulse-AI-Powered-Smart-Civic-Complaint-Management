@@ -1,16 +1,17 @@
-import re
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
+from app.ai.evidence import intake_assessment, summary
 from app.ai.images import read_photo
 from app.core.rate_limit import limit
 from app.services import admin, reports
-from .schemas import ActionInput, TrackingCode
+from .schemas import ActionInput, TrackingCode, mobile_number
 
 router = APIRouter()
-ConfirmationKey = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$")]
+ConfirmationKey = Annotated[str, StringConstraints(
+    pattern=r"^(?:[A-Za-z0-9_-]{43}|(?i:[2-9A-HJ-NP-Z]{4}(?:-?[2-9A-HJ-NP-Z]{4}){3}))$")]
 
 
 class GuestKey(BaseModel):
@@ -30,7 +31,7 @@ def guest_catalog():
 @router.post("/api/guest/analysis")
 def guest_analysis(request: Request, photo: Annotated[UploadFile, File()]):
     limit(request, "guest-analysis", 12, 60)
-    return request.app.state.classifier.assess(read_photo(photo))
+    return summary(intake_assessment(request.app.state.classifier, read_photo(photo)))
 
 
 @router.post("/api/guest/reports", status_code=201)
@@ -47,13 +48,11 @@ def guest_create(
 ):
     limit(request, "guest-report", 8, 60)
     clean_name = name.strip()
-    clean_phone = re.sub(r"[ ()-]", "", phone.strip())
+    clean_phone = mobile_number(phone)
     if len(clean_name) < 2:
         raise HTTPException(422, "Enter your full name.")
-    if not re.fullmatch(r"\+?[0-9]{8,15}", clean_phone):
-        raise HTTPException(422, "Enter a mobile number with 8 to 15 digits.")
     image = read_photo(photo)
-    intake = request.app.state.classifier.assess(image)
+    intake = intake_assessment(request.app.state.classifier, image)
     return reports.create(None, None, description.strip(), latitude, longitude, address,
                           category, image, intake, guest=(clean_name, clean_phone))
 
@@ -66,12 +65,17 @@ def track(request: Request, code: TrackingCode):
 
 @router.post("/api/track/{code}/evidence")
 def approved_evidence(request: Request, code: TrackingCode, payload: GuestKey):
-    limit(request, "guest-confirmation", 12, 60)
+    limit_verification(request, code)
     return reports.guest_evidence(code, payload.confirmation_key)
 
 
 @router.post("/api/track/{code}/resolution")
 def guest_resolution(request: Request, code: TrackingCode, payload: GuestAction):
-    limit(request, "guest-confirmation", 12, 60)
+    limit_verification(request, code)
     return reports.guest_action(code, payload.confirmation_key, payload.decision,
-                                (payload.note or "").strip() or None, payload.rating)
+                                (payload.note or "").strip() or None, payload.rating, payload.review_id)
+
+
+def limit_verification(request, code):
+    limit(request, "guest-confirmation", 12, 60)
+    request.app.state.rate_limiter.check("complaint-key", code.upper(), 24, 60)

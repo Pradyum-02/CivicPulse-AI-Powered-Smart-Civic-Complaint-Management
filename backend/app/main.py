@@ -1,5 +1,6 @@
+import asyncio
 import logging
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -12,6 +13,7 @@ from app.api import admin, auth, guest, reports, waste
 from app.core.config import settings
 from app.core.db import engine, one
 from app.core.rate_limit import RateLimiter
+from app.services.reports import retry_assignments
 
 log = logging.getLogger("civicpulse")
 
@@ -26,6 +28,8 @@ def ready():
                       and table_name='reports' and column_name='guest_tracking_token_hash') as guest,
                    exists(select from information_schema.columns where table_schema='civicpulse_demo'
                       and table_name='users' and column_name='supabase_auth_id') as hosted_auth,
+                   exists(select from information_schema.columns where table_schema='civicpulse_demo'
+                      and table_name='feedback' and column_name='review_event_id') as automation,
                    exists(select from pg_extension where extname='postgis') as postgis""")
         if not all(row.values()):
             raise RuntimeError("CivicPulse database migrations are missing.")
@@ -43,9 +47,24 @@ async def lifespan(app):
     try:
         app.state.classifier = Classifier(cfg.runtime_dir / "model")
     except Exception:
-        log.warning("Local classifier initialization failed. Manual review is available.")
-        app.state.classifier = Classifier(cfg.runtime_dir / "manual")
-    yield
+        log.warning("Local classifier initialization failed. Photograph verification is unavailable.")
+        app.state.classifier = Classifier(cfg.runtime_dir / "unavailable")
+    queue = asyncio.create_task(process_assignment_queue())
+    try:
+        yield
+    finally:
+        queue.cancel()
+        with suppress(asyncio.CancelledError):
+            await queue
+
+
+async def process_assignment_queue():
+    while True:
+        await asyncio.sleep(30)
+        try:
+            await asyncio.to_thread(retry_assignments)
+        except SQLAlchemyError:
+            log.warning("Could not retry queued CivicPulse assignments")
 
 
 app = FastAPI(title="CivicPulse API", version="1.0.0", lifespan=lifespan)
@@ -91,7 +110,7 @@ def health(request: Request):
     cfg = settings()
     return {"status": "ok", "database": "postgresql", "postgis": True, "mode": cfg.run_mode,
             "storage": "supabase" if cfg.run_mode == "hosted" else "local",
-            "classifier": "clip" if request.app.state.classifier.model else "manual"}
+            "classifier": "clip" if request.app.state.classifier.model else "unavailable"}
 
 
 
