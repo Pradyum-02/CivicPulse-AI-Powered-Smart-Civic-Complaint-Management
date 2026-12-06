@@ -7,7 +7,7 @@ from app.core.db import engine, one, sql
 from app.core.security import COOKIE, check_password, create_session, password_hash, profile, require, uses_supabase_only
 from app.core.rate_limit import limit
 from app.services.supabase_auth import DEMO_ADMIN_EMAIL, authenticate_supabase, mapped_user
-from .schemas import Login, Register, User, mobile_number
+from .schemas import Login, Register, User, mobile_number, safe_display_name
 
 
 router = APIRouter()
@@ -15,9 +15,7 @@ router = APIRouter()
 
 @router.post("/api/auth/register", status_code=201)
 def register(payload: Register, response: Response):
-    name = payload.name.strip()
-    if len(name) < 2:
-        raise HTTPException(422, "Enter your name.")
+    name = safe_display_name(payload.name)
     if payload.login_id.lower() == DEMO_ADMIN_EMAIL:
         raise HTTPException(409, "That login ID is reserved for the administrator portal.")
     hashed = password_hash(payload.password)

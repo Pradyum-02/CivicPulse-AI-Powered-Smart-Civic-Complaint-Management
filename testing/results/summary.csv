@@ -1,0 +1,7 @@
+suite,executed,passed,failed,skipped,blocked
+existing_backend_workflow,20,13,0,7,0
+added_local_qa_matrix,66,66,0,0,0
+frontend_lint,1,1,0,0,0
+frontend_build,1,1,0,0,0
+production_http_smoke,2,2,0,0,0
+k6_progressive_load,0,0,0,1,1

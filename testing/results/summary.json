@@ -1,0 +1,27 @@
+{
+  "initial_commit": "2a2f11abd25f86e7c695363d4a45692a5b076d367bbe985dde01da7f806142ab",
+  "qa_branch": "qa/backend-performance",
+  "executed": 79,
+  "passed": 79,
+  "failed": 0,
+  "skipped": 7,
+  "blocked": 1,
+  "production_smoke": [
+    {
+      "target": "frontend",
+      "status": 200,
+      "latency_ms": 1272.37
+    },
+    {
+      "target": "backend_health",
+      "status": 200,
+      "latency_ms": 5259.38
+    }
+  ],
+  "limitations": [
+    "k6 unavailable on host",
+    "hosted-only checks skipped",
+    "no production write or stress testing",
+    "browser e2e not rerun in this pass"
+  ]
+}

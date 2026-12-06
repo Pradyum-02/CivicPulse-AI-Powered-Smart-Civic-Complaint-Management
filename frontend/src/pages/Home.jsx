@@ -1,6 +1,6 @@
 import { ArrowRight, Camera, CheckCircle2, ClipboardCheck, ClipboardList, Home as HomeIcon, MapPin, Navigation, Plus, RefreshCw, Smartphone, UserRound, Users, Wrench } from 'lucide-react';
 import { Brand } from '../components';
-import { MobileNav, Park, SummaryStat } from '../components/CivicUI';
+import { MobileNav, Park } from '../components/CivicUI';
 import { portalPath } from '../utils/portal';
 
 export function PublicLayout({ user, children }) {

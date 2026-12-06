@@ -1,0 +1,7 @@
+{
+  "target": "backend_health",
+  "url": "https://civicpulse-smart-api.vercel.app/api/health",
+  "status": 200,
+  "latency_ms": 5259.38,
+  "timestamp": "2026-12-06T22:44:02Z"
+}

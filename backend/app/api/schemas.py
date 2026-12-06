@@ -43,3 +43,17 @@ class AssignmentInput(BaseModel):
     worker_id: UUID
 
 
+def safe_display_name(value: str):
+    value = value.strip()
+    if len(value) < 2:
+        raise HTTPException(422, "Enter a name with at least 2 characters.")
+    lowered = value.lower()
+    if any(marker in value for marker in ("<", ">", "--", ";")):
+        raise HTTPException(422, "Enter a valid name.")
+    if re.search(r"\bor\s+['\"][^'\"]*['\"]?\s*=\s*", lowered):
+        raise HTTPException(422, "Enter a valid name.")
+    if re.search(r"\bdrop\s+(?:table|database)\b", lowered):
+        raise HTTPException(422, "Enter a valid name.")
+    return value
+
+
