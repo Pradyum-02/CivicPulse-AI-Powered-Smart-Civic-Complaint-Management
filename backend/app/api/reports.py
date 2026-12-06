@@ -71,15 +71,15 @@ def report_action(report_id: UUID, action: Action, payload: ActionInput, user: U
 
 @router.post("/api/reports/{report_id}/proof")
 def report_proof(
-    request: Request, report_id: UUID, user: User, photo: Annotated[UploadFile, File()],
+    report_id: UUID, user: User, photo: Annotated[UploadFile, File()],
     note: Annotated[str | None, Form(max_length=1000)] = None,
 ):
-    return reports.submit_proof(user, report_id, photo, (note or "").strip() or None, request.app.state.classifier)
+    return reports.submit_proof(user, report_id, photo, (note or "").strip() or None)
 
 
 @router.post("/api/reports/{report_id}/reprocess-proof")
-def report_reprocess(request: Request, report_id: UUID, user: User):
-    return reports.reprocess_legacy(user, report_id, request.app.state.classifier)
+def report_reprocess(report_id: UUID, user: User):
+    return reports.reprocess_legacy(user, report_id)
 
 
 @router.get("/api/reports/{report_id}/media/{media_id}")

@@ -30,7 +30,7 @@ async function loadedImage(locator) {
   await expect.poll(() => locator.evaluate((element) => element.complete && element.naturalWidth > 0)).toBe(true);
 }
 
-test('citizen confirms a verified repair while the administrator monitors progress', async ({ browser, baseURL }) => {
+test('citizen reviews worker evidence while the administrator monitors progress', async ({ browser, baseURL }) => {
   const citizen = await browser.newPage({ baseURL });
   const worker = await browser.newPage({ baseURL });
   const admin = await browser.newPage({ baseURL });
@@ -65,9 +65,9 @@ test('citizen confirms a verified repair while the administrator monitors progre
   await loadedImage(worker.getByAltText('Original complaint photo'));
   await expect(worker.getByRole('region', { name: 'Complaint location map' })).toBeVisible();
   await worker.getByRole('button', { name: 'Start work' }).click();
-  await worker.getByLabel('Resolution photo', { exact: true }).setInputFiles(image(true));
+  await worker.getByLabel('Resolution photo', { exact: true }).setInputFiles(image());
   await loadedImage(worker.getByAltText('Resolution photo preview'));
-  await worker.getByRole('button', { name: 'Verify and submit repair' }).click();
+  await worker.getByRole('button', { name: 'Submit repair evidence' }).click();
   await expect(worker.getByText('Pending citizen confirmation', { exact: true }).first()).toBeVisible();
 
   await login(admin, 'demo-admin');
@@ -175,7 +175,7 @@ test('guest reports without a session and confirms the repair using the private 
   await worker.getByRole('button', { name: /Pothole/ }).click();
   await worker.getByRole('button', { name: 'Start work' }).click();
   await worker.getByLabel('Resolution photo', { exact: true }).setInputFiles(image(true));
-  await worker.getByRole('button', { name: 'Verify and submit repair' }).click();
+  await worker.getByRole('button', { name: 'Submit repair evidence' }).click();
   await expect(worker.getByText('Pending citizen confirmation', { exact: true }).first()).toBeVisible();
 
   await login(admin, 'demo-admin');

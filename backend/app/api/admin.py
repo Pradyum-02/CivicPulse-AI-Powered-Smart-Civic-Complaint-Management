@@ -55,8 +55,8 @@ def department_update(department_id: UUID, payload: admin.DepartmentInput, user:
 
 
 @router.get("/api/admin/reports/{report_id}/eligible")
-def eligible_workers(report_id: UUID, user: User):
-    return admin.eligibility(user, report_id)
+def eligible_workers(report_id: UUID, user: User, include_reason: bool = False):
+    return admin.eligibility(user, report_id, include_reason)
 
 
 @router.post("/api/admin/reports/{report_id}/assignment")

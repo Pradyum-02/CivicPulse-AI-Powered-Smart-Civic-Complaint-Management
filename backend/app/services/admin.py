@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 
 from app.core.db import engine, many, one, routing_lock, sql
-from .reports import STATUSES, assign, eligible, get_report
+from .reports import STATUSES, assign, get_report, worker_availability
 from app.core.security import password_hash, require
 
 
@@ -155,11 +155,22 @@ def metrics(user):
 ASSIGNABLE = {"submitted", "assigned", "in_progress", "reopened"}
 
 
-def eligibility(user, report_id):
+def eligibility(user, report_id, include_reason=False):
     require(user, "admin")
     with engine().connect() as db:
         report = get_report(db, user, report_id)
-        return eligible(db, report) if report["status"] in ASSIGNABLE and not report["follows_duplicate"] else []
+        if report["follows_duplicate"]:
+            workers, reason = [], "This complaint follows an existing report and has no separate assignment."
+        elif report["status"] not in ASSIGNABLE:
+            workers, reason = [], "This complaint cannot be assigned at its current status."
+        else:
+            workers, reason = worker_availability(db, report)
+    if not include_reason:
+        return workers
+    alternatives = [worker for worker in workers if worker["id"] != report["assigned_worker_id"]]
+    if workers and not alternatives:
+        reason = f"{workers[0]['name']} is already assigned. No other eligible workers are available."
+    return {"workers": alternatives, "unavailable_reason": reason}
 
 
 def reassign(user, report_id, worker_id):
@@ -169,9 +180,11 @@ def reassign(user, report_id, worker_id):
         report = get_report(db, user, report_id, lock=True)
         if report["status"] not in ASSIGNABLE or report["follows_duplicate"]:
             raise HTTPException(409, "This complaint cannot be reassigned at its current status.")
-        if worker_id == report["assigned_worker_id"]:
+        if worker_id == report["assigned_worker_id"] and one(db, """select id from civicpulse_demo.assignments
+              where report_id=:id and worker_id=:worker and ended_at is null""", id=report_id, worker=worker_id):
             return {"status": report["status"]}
-        if not any(worker["id"] == worker_id for worker in eligible(db, report)):
-            raise HTTPException(422, "Choose an active worker with capacity in this department and ward.")
+        workers, reason = worker_availability(db, report)
+        if not any(worker["id"] == worker_id for worker in workers):
+            raise HTTPException(422, reason or "That worker is no longer eligible. Choose an available worker.")
         assign(db, report, worker_id, user["id"])
     return {"status": "assigned"}

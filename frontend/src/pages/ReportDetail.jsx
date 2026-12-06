@@ -25,11 +25,14 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
   const [note, setNote] = useState('');
   const [rating, setRating] = useState('');
   const [worker, setWorker] = useState('');
-  const [eligible, setEligible] = useState([]);
+  const [availability, setAvailability] = useState(null);
   const [proof, setProof] = useState(null);
   const [preview, setPreview] = useState('');
   const updating = useRef(false);
   const readVersion = useRef(0);
+  const canAssign = report && !report.follows_duplicate && user.role === 'admin'
+    && ['submitted', 'assigned', 'in_progress', 'reopened'].includes(report.status);
+  const assignedWorker = report?.assigned_worker_id;
 
   useEffect(() => {
     let active = true;
@@ -51,12 +54,22 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
     return () => { active = false; window.clearInterval(interval); };
   }, [id, user.id]);
   useEffect(() => {
-    if (user.role !== 'admin' || !report?.status) return undefined;
+    if (!canAssign) return undefined;
     const controller = new AbortController();
-    api(`/admin/reports/${id}/eligible`, { signal: controller.signal, actor: user.id }).then(setEligible)
-      .catch((err) => { if (err.name !== 'AbortError') setError(err.message); });
-    return () => controller.abort();
-  }, [id, user.id, user.role, report?.status, report?.assigned_worker_id]);
+    async function loadWorkers() {
+      try {
+        const result = await api(`/admin/reports/${id}/eligible?include_reason=true`,
+          { signal: controller.signal, actor: user.id });
+        if (!controller.signal.aborted) setAvailability(result);
+      } catch (err) {
+        if (!controller.signal.aborted) setAvailability({ workers: [], unavailable_reason: err.message });
+      }
+    }
+    setAvailability(null);
+    loadWorkers();
+    const interval = window.setInterval(loadWorkers, 10000);
+    return () => { controller.abort(); window.clearInterval(interval); };
+  }, [id, user.id, canAssign, assignedWorker]);
   useEffect(() => {
     if (!proof) { setPreview(''); return undefined; }
     const url = URL.createObjectURL(proof);
@@ -76,7 +89,7 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
       setReport((current) => ({ ...current, status: result.status }));
       setNote(''); setRating(''); setWorker('');
       if (body instanceof FormData) setProof(null);
-      setMessage(result.verification?.explanation || success); onUpdate();
+      setMessage(success); onUpdate();
       setReport(await api(`/reports/${id}`, { actor: user.id }));
     } catch (err) {
       setError(saved ? 'The change was saved. Refresh to see the latest complaint details.' : err.message);
@@ -98,7 +111,7 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
     if (!proof) return;
     const body = new FormData();
     body.set('photo', proof); body.set('note', note);
-    run(`/reports/${id}/proof`, body, 'Repair photo verified. Waiting for citizen confirmation.');
+    run(`/reports/${id}/proof`, body, 'Repair photo submitted. Waiting for citizen confirmation.');
   }
   async function copyCode() {
     try { await navigator.clipboard.writeText(report.tracking_code); setMessage('Tracking code copied.'); }
@@ -109,8 +122,8 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
     {error ? <Notice>{error}</Notice> : <Loading />}</>;
   const permitted = report.follows_duplicate ? [] : actions(user.role, report.status);
   const submitting = user.role === 'worker' && report.status === 'in_progress';
-  const canAssign = !report.follows_duplicate && user.role === 'admin'
-    && ['submitted', 'assigned', 'in_progress', 'reopened'].includes(report.status);
+  const eligible = availability?.workers ?? [];
+  const selectedWorker = eligible.some((item) => item.id === worker) ? worker : '';
   const legacy = !report.follows_duplicate && user.role === 'admin' && report.status === 'pending_approval';
   const assessmentByType = Object.fromEntries([...report.assessments].reverse().map((item) => [item.assessment_type, item]));
   const before = report.media.find((media) => media.kind === 'before');
@@ -149,11 +162,14 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
     {(permitted.length > 0 || submitting || canAssign) && <section className="card form-card">
       <h2>{submitting ? 'Submit resolution proof' : 'Complaint actions'}</h2>
       {canAssign && <div className="field-grid assign"><label>Eligible workers
-        <select value={worker} onChange={(event) => setWorker(event.target.value)}><option value="">Select a worker</option>
-          {eligible.filter((item) => item.id !== report.assigned_worker_id).map((item) => <option key={item.id} value={item.id}>
-            {item.name} · {item.workload}/{item.capacity} active</option>)}</select>
-        </label><button type="button" className="button primary" disabled={busy || !worker}
-          onClick={() => run(`/admin/reports/${id}/assignment`, { worker_id: worker }, 'Worker assignment updated.')}>
+        <select value={selectedWorker} disabled={busy || !eligible.length}
+          aria-describedby="worker-availability" onChange={(event) => setWorker(event.target.value)}>
+          <option value="">{eligible.length ? 'Select a worker' : availability ? 'No eligible workers' : 'Checking availability…'}</option>
+          {eligible.map((item) => <option key={item.id} value={item.id}>
+            {item.name} · {item.department} · {item.workload}/{item.capacity} active</option>)}</select>
+          <span id="worker-availability" className="muted" role="status">{availability?.unavailable_reason}</span>
+        </label><button type="button" className="button primary" disabled={busy || !selectedWorker}
+          onClick={() => run(`/admin/reports/${id}/assignment`, { worker_id: selectedWorker }, 'Worker assignment updated.')}>
           {report.assigned_worker_id ? 'Reassign worker' : 'Assign worker'} <ArrowRight size={16} /></button></div>}
       {(permitted.length > 0 || submitting) && <label>{submitting ? 'Resolution remarks (optional)' : 'Note or reason'}<textarea rows={2} value={note} maxLength={1000}
         onChange={(event) => setNote(event.target.value)} placeholder="Add a note for the complaint history" /></label>}
@@ -163,9 +179,9 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
       {submitting && <form onSubmit={sendProof} className="proof-form"><label>Resolution photo<input type="file" required
         accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => setProof(event.target.files[0] || null)} /></label>
         {preview && <img className="proof-preview" src={preview} alt="Resolution photo preview" />}
-        <button className="button primary" disabled={busy || !proof}>{busy ? 'Checking repair photo…' : 'Verify and submit repair'}</button></form>}
+        <button className="button primary" disabled={busy || !proof}>{busy ? 'Submitting repair photo…' : 'Submit repair evidence'}</button></form>}
       {legacy && <button type="button" className="button secondary" disabled={busy}
-        onClick={() => run(`/reports/${id}/reprocess-proof`, {}, 'Legacy evidence reviewed.')}>Recheck repair photo</button>}
+        onClick={() => run(`/reports/${id}/reprocess-proof`, {}, 'Existing repair photo sent for citizen review.')}>Send existing photo for citizen review</button>}
       <div className="actions">{permitted.map((action) => <button key={action} type="button"
         className={`button ${['reopen', 'return', 'reject', 'cancel'].includes(action) ? 'secondary' : 'primary'}`}
         disabled={busy} onClick={() => runAction(action)}>{actionLabels[action]}</button>)}</div>
@@ -183,7 +199,7 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
         {assessmentByType.duplicate && <div className="assessment"><strong>Duplicate check</strong>
           <p>{report.follows_duplicate ? 'Linked to an existing complaint'
             : report.possible_duplicate ? 'Possible match flagged for review' : 'No existing matching complaint found'}</p></div>}
-        {assessmentByType.resolution && <div className="assessment"><strong>Repair photo check</strong>
+        {user.role === 'admin' && assessmentByType.resolution && <div className="assessment"><strong>Earlier repair photo assessment</strong>
           <p>{assessmentByType.resolution.explanation || 'Earlier repair evidence recorded.'}</p></div>}
         {!!report.feedback.length && <><h3>{report.submission_type === 'guest' ? 'Guest feedback' : 'Citizen feedback'}</h3>{report.feedback.map((item) => <div className="assessment" key={item.created_at}>
           <strong>{item.confirmed ? 'Repair confirmed' : 'Repair disputed'}{item.rating && ` · ${item.rating}/5`}</strong>
