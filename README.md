@@ -6,7 +6,7 @@
 <a href="#-getting-started">
   <img src="https://img.shields.io/badge/GET_STARTED-059669?style=for-the-badge&logo=rocket&logoColor=white"/>
 </a>
-<a href="#-system-architecture">
+<a href="#%EF%B8%8F-system-architecture">
   <img src="https://img.shields.io/badge/ARCHITECTURE-064E3B?style=for-the-badge&logo=diagramsdotnet&logoColor=white"/>
 </a>
 <a href="#-testing--quality-assurance">
@@ -40,15 +40,16 @@ A mobile-first civic issue management platform designed to simplify public compl
 ## 📑 Table of Contents
 
 - [Overview](#-overview)
+- [Live Screenshots](#live-screenshots)
 - [The Problem](#-the-problem)
 - [Our Solution](#-our-solution)
 - [Key Features](#-key-features)
 - [User Workspaces](#-user-workspaces)
 - [Complaint Lifecycle](#-complaint-lifecycle)
-- [System Architecture](#-system-architecture)
-- [Technology Stack](#-technology-stack)
+- [System Architecture](#%EF%B8%8F-system-architecture)
+- [Technology Stack](#%EF%B8%8F-technology-stack)
 - [Artificial Intelligence](#-artificial-intelligence)
-- [Database & Security](#-database--security)
+- [Database & Security](#%EF%B8%8F-database--security)
 - [Getting Started](#-getting-started)
 - [Demonstration Accounts](#-demonstration-accounts)
 - [Application Routes](#-application-routes)
@@ -68,6 +69,187 @@ Citizens can report civic issues directly from their phones using photographic e
 The platform combines modern web technologies, geospatial intelligence, private evidence storage, and local AI inference to create a transparent and accountable civic management experience.
 
 > **Our vision:** Make civic issue reporting as simple as taking a photograph, while making resolution transparent, accountable, and accessible.
+
+---
+
+## Live Screenshots
+
+Captured in Google Chrome on the production site. Personal details, tracking numbers, complaint locations, and private evidence are masked.
+
+[Open CivicPulse](https://civicpulse-smart-civic.vercel.app/) · [View the live API documentation](https://civicpulse-smart-api.vercel.app/docs)
+
+### Public Website
+
+<table>
+<tr><th>Homepage (desktop)</th><th>Homepage (mobile)</th></tr>
+<tr>
+  <td valign="top"><a href="docs/screenshots/img1.png"><img src="docs/screenshots/img1.png" width="600" alt="Homepage (desktop)"/></a></td>
+  <td valign="top"><a href="docs/screenshots/img2.png"><img src="docs/screenshots/img2.png" width="310" alt="Homepage (mobile)"/></a></td>
+</tr>
+</table>
+
+<details>
+<summary>More public website screens</summary>
+
+<table>
+<tr><th>Guest reporting form (mobile)</th><th>Complaint tracking (mobile)</th></tr>
+<tr>
+  <td valign="top"><a href="docs/screenshots/img3.png"><img src="docs/screenshots/img3.png" width="310" alt="Guest reporting form (mobile)"/></a></td>
+  <td valign="top"><a href="docs/screenshots/img4.png"><img src="docs/screenshots/img4.png" width="310" alt="Complaint tracking (mobile)"/></a></td>
+</tr>
+<tr><th>Sign in (mobile)</th><th>Citizen registration form (mobile)</th></tr>
+<tr>
+  <td valign="top"><a href="docs/screenshots/img5.png"><img src="docs/screenshots/img5.png" width="310" alt="Sign in (mobile)"/></a></td>
+  <td valign="top"><a href="docs/screenshots/img6.png"><img src="docs/screenshots/img6.png" width="310" alt="Citizen registration form (mobile)"/></a></td>
+</tr>
+<tr><th>Administrator sign in (desktop)</th><th>Guest reporting form (desktop)</th></tr>
+<tr>
+  <td valign="top"><a href="docs/screenshots/img7.png"><img src="docs/screenshots/img7.png" width="600" alt="Administrator sign in (desktop)"/></a></td>
+  <td valign="top"><a href="docs/screenshots/img8.png"><img src="docs/screenshots/img8.png" width="600" alt="Guest reporting form (desktop)"/></a></td>
+</tr>
+<tr><th>Complaint tracking (desktop)</th><th>Sign in (desktop)</th></tr>
+<tr>
+  <td valign="top"><a href="docs/screenshots/img9.png"><img src="docs/screenshots/img9.png" width="600" alt="Complaint tracking (desktop)"/></a></td>
+  <td valign="top"><a href="docs/screenshots/img10.png"><img src="docs/screenshots/img10.png" width="600" alt="Sign in (desktop)"/></a></td>
+</tr>
+<tr><th>Citizen registration form (desktop)</th><th>Administrator sign in (mobile)</th></tr>
+<tr>
+  <td valign="top"><a href="docs/screenshots/img11.png"><img src="docs/screenshots/img11.png" width="600" alt="Citizen registration form (desktop)"/></a></td>
+  <td valign="top"><a href="docs/screenshots/img12.png"><img src="docs/screenshots/img12.png" width="310" alt="Administrator sign in (mobile)"/></a></td>
+</tr>
+<tr><th>Complaint tracking result (mobile)</th></tr>
+<tr>
+  <td valign="top"><a href="docs/screenshots/img45.png"><img src="docs/screenshots/img45.png" width="310" alt="Complaint tracking result (mobile)"/></a></td>
+</tr>
+</table>
+
+</details>
+
+### Citizen Workspace
+
+<table>
+<tr><th>Citizen dashboard (mobile)</th><th>Citizen reporting form (mobile)</th></tr>
+<tr>
+  <td valign="top"><a href="docs/screenshots/img13.png"><img src="docs/screenshots/img13.png" width="310" alt="Citizen dashboard (mobile)"/></a></td>
+  <td valign="top"><a href="docs/screenshots/img14.png"><img src="docs/screenshots/img14.png" width="310" alt="Citizen reporting form (mobile)"/></a></td>
+</tr>
+</table>
+
+<details>
+<summary>More citizen workspace screens</summary>
+
+<table>
+<tr><th>My complaints (mobile)</th><th>Track a complaint (mobile)</th></tr>
+<tr>
+  <td valign="top"><a href="docs/screenshots/img15.png"><img src="docs/screenshots/img15.png" width="310" alt="My complaints (mobile)"/></a></td>
+  <td valign="top"><a href="docs/screenshots/img16.png"><img src="docs/screenshots/img16.png" width="310" alt="Track a complaint (mobile)"/></a></td>
+</tr>
+<tr><th>Citizen map (mobile)</th><th>Waste guide (mobile)</th></tr>
+<tr>
+  <td valign="top"><a href="docs/screenshots/img17.png"><img src="docs/screenshots/img17.png" width="310" alt="Citizen map (mobile)"/></a></td>
+  <td valign="top"><a href="docs/screenshots/img18.png"><img src="docs/screenshots/img18.png" width="310" alt="Waste guide (mobile)"/></a></td>
+</tr>
+<tr><th>Citizen account (mobile)</th><th>Citizen dashboard (desktop)</th></tr>
+<tr>
+  <td valign="top"><a href="docs/screenshots/img19.png"><img src="docs/screenshots/img19.png" width="310" alt="Citizen account (mobile)"/></a></td>
+  <td valign="top"><a href="docs/screenshots/img20.png"><img src="docs/screenshots/img20.png" width="600" alt="Citizen dashboard (desktop)"/></a></td>
+</tr>
+<tr><th>Complaint details (mobile)</th></tr>
+<tr>
+  <td valign="top"><a href="docs/screenshots/img44.png"><img src="docs/screenshots/img44.png" width="310" alt="Complaint details (mobile)"/></a></td>
+</tr>
+</table>
+
+</details>
+
+### Worker Workspace
+
+<table>
+<tr><th>Worker dashboard (desktop)</th><th>Worker dashboard (mobile)</th></tr>
+<tr>
+  <td valign="top"><a href="docs/screenshots/img21.png"><img src="docs/screenshots/img21.png" width="600" alt="Worker dashboard (desktop)"/></a></td>
+  <td valign="top"><a href="docs/screenshots/img22.png"><img src="docs/screenshots/img22.png" width="310" alt="Worker dashboard (mobile)"/></a></td>
+</tr>
+</table>
+
+<details>
+<summary>More worker workspace screens</summary>
+
+<table>
+<tr><th>Assigned tasks (desktop)</th><th>Upload proof (desktop)</th></tr>
+<tr>
+  <td valign="top"><a href="docs/screenshots/img23.png"><img src="docs/screenshots/img23.png" width="600" alt="Assigned tasks (desktop)"/></a></td>
+  <td valign="top"><a href="docs/screenshots/img24.png"><img src="docs/screenshots/img24.png" width="600" alt="Upload proof (desktop)"/></a></td>
+</tr>
+<tr><th>Task history (desktop)</th><th>Worker map (desktop)</th></tr>
+<tr>
+  <td valign="top"><a href="docs/screenshots/img25.png"><img src="docs/screenshots/img25.png" width="600" alt="Task history (desktop)"/></a></td>
+  <td valign="top"><a href="docs/screenshots/img26.png"><img src="docs/screenshots/img26.png" width="600" alt="Worker map (desktop)"/></a></td>
+</tr>
+<tr><th>Worker reports (desktop)</th><th>Collection rounds (desktop)</th></tr>
+<tr>
+  <td valign="top"><a href="docs/screenshots/img27.png"><img src="docs/screenshots/img27.png" width="600" alt="Worker reports (desktop)"/></a></td>
+  <td valign="top"><a href="docs/screenshots/img28.png"><img src="docs/screenshots/img28.png" width="600" alt="Collection rounds (desktop)"/></a></td>
+</tr>
+<tr><th>Worker help (desktop)</th><th>Worker account (mobile)</th></tr>
+<tr>
+  <td valign="top"><a href="docs/screenshots/img29.png"><img src="docs/screenshots/img29.png" width="600" alt="Worker help (desktop)"/></a></td>
+  <td valign="top"><a href="docs/screenshots/img30.png"><img src="docs/screenshots/img30.png" width="310" alt="Worker account (mobile)"/></a></td>
+</tr>
+<tr><th>Task details (desktop)</th></tr>
+<tr>
+  <td valign="top"><a href="docs/screenshots/img31.png"><img src="docs/screenshots/img31.png" width="600" alt="Task details (desktop)"/></a></td>
+</tr>
+</table>
+
+</details>
+
+### Administrator Workspace
+
+<table>
+<tr><th>City operations overview (desktop)</th><th>Complaint review (desktop)</th></tr>
+<tr>
+  <td valign="top"><a href="docs/screenshots/img32.png"><img src="docs/screenshots/img32.png" width="600" alt="City operations overview (desktop)"/></a></td>
+  <td valign="top"><a href="docs/screenshots/img43.png"><img src="docs/screenshots/img43.png" width="600" alt="Complaint review (desktop)"/></a></td>
+</tr>
+</table>
+
+<details>
+<summary>More administrator workspace screens</summary>
+
+<table>
+<tr><th>Complaints (desktop)</th><th>Review queue (desktop)</th></tr>
+<tr>
+  <td valign="top"><a href="docs/screenshots/img33.png"><img src="docs/screenshots/img33.png" width="600" alt="Complaints (desktop)"/></a></td>
+  <td valign="top"><a href="docs/screenshots/img34.png"><img src="docs/screenshots/img34.png" width="600" alt="Review queue (desktop)"/></a></td>
+</tr>
+<tr><th>Work orders (desktop)</th><th>Worker directory (desktop)</th></tr>
+<tr>
+  <td valign="top"><a href="docs/screenshots/img35.png"><img src="docs/screenshots/img35.png" width="600" alt="Work orders (desktop)"/></a></td>
+  <td valign="top"><a href="docs/screenshots/img36.png"><img src="docs/screenshots/img36.png" width="600" alt="Worker directory (desktop)"/></a></td>
+</tr>
+<tr><th>Department directory (desktop)</th><th>Operations analytics (desktop)</th></tr>
+<tr>
+  <td valign="top"><a href="docs/screenshots/img37.png"><img src="docs/screenshots/img37.png" width="600" alt="Department directory (desktop)"/></a></td>
+  <td valign="top"><a href="docs/screenshots/img38.png"><img src="docs/screenshots/img38.png" width="600" alt="Operations analytics (desktop)"/></a></td>
+</tr>
+<tr><th>Complaint reports (desktop)</th><th>Administrator settings (desktop)</th></tr>
+<tr>
+  <td valign="top"><a href="docs/screenshots/img39.png"><img src="docs/screenshots/img39.png" width="600" alt="Complaint reports (desktop)"/></a></td>
+  <td valign="top"><a href="docs/screenshots/img40.png"><img src="docs/screenshots/img40.png" width="600" alt="Administrator settings (desktop)"/></a></td>
+</tr>
+<tr><th>Administrator account (desktop)</th><th>Administrator help (desktop)</th></tr>
+<tr>
+  <td valign="top"><a href="docs/screenshots/img41.png"><img src="docs/screenshots/img41.png" width="600" alt="Administrator account (desktop)"/></a></td>
+  <td valign="top"><a href="docs/screenshots/img42.png"><img src="docs/screenshots/img42.png" width="600" alt="Administrator help (desktop)"/></a></td>
+</tr>
+<tr><th>Activity and notes (desktop)</th></tr>
+<tr>
+  <td valign="top"><a href="docs/screenshots/img46.png"><img src="docs/screenshots/img46.png" width="600" alt="Activity and notes (desktop)"/></a></td>
+</tr>
+</table>
+
+</details>
 
 ---
 
@@ -596,11 +778,7 @@ Provision or verify the demonstration administrator using:
 
 Provide `DEMO_ADMIN_PASSWORD` privately to the script process or use the hidden interactive password prompt.
 
-The designated administrator account is:
-
-```text
-admin@gmail.com
-```
+Use the designated development administrator account configured for this project.
 
 The provisioning script requires the designated hosted project in development mode.
 
@@ -620,10 +798,10 @@ The startup process checks the selected environment, launches project services, 
 
 ### 🎉 You're ready to go!
 
-<a href="http://localhost:5173">
+<a href="https://civicpulse-smart-civic.vercel.app/">
 <img src="https://img.shields.io/badge/OPEN_CIVICPULSE-059669?style=for-the-badge&logo=googlechrome&logoColor=white"/>
 </a>
-<a href="http://localhost:8000/docs">
+<a href="https://civicpulse-smart-api.vercel.app/docs">
 <img src="https://img.shields.io/badge/API_DOCUMENTATION-064E3B?style=for-the-badge&logo=swagger&logoColor=white"/>
 </a>
 
@@ -667,11 +845,11 @@ Canonical startup scripts are located in `scripts/`. Root-level commands forward
 
 Use the credentials configured for the corresponding Supabase Auth accounts.
 
-| Role | Email | Department |
-| :--- | :--- | :--- |
-| 🛡️ Administrator | `admin@gmail.com` | All departments |
-| 🛠️ Officer | `officer@gmail.com` | Public Works |
-| 🧹 Worker | `worker@gmail.com` | Solid Waste Management |
+| Role | Department |
+| :--- | :--- |
+| 🛡️ Administrator | All departments |
+| 🛠️ Officer | Public Works |
+| 🧹 Worker | Solid Waste Management |
 
 Hosted staff can use `/login`. Administrators can also use `/admin/login`.
 
@@ -906,9 +1084,9 @@ The account mapping uses a JSON object with the following keys:
 
 ```json
 {
-  "admin": "admin@gmail.com",
-  "officer": "officer@gmail.com",
-  "worker": "worker@gmail.com"
+  "admin": "admin@example.com",
+  "officer": "officer@example.com",
+  "worker": "worker@example.com"
 }
 ```
 
@@ -989,7 +1167,7 @@ Third-party components remain subject to their respective licenses.
 
 <br/><br/>
 
-<a href="#top">⬆ Back to Top</a>
+<a href="#-table-of-contents">⬆ Back to Table of Contents</a>
 
 <img src="https://capsule-render.vercel.app/api?type=waving&color=0:064E3B,50:059669,100:34D399&height=120&section=footer" width="100%"/>
 
