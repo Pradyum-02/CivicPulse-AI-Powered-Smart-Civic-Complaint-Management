@@ -89,7 +89,7 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
       setReport((current) => ({ ...current, status: result.status }));
       setNote(''); setRating(''); setWorker('');
       if (body instanceof FormData) setProof(null);
-      setMessage(result.verification?.explanation || success); onUpdate();
+      setMessage(success); onUpdate();
       setReport(await api(`/reports/${id}`, { actor: user.id }));
     } catch (err) {
       setError(saved ? 'The change was saved. Refresh to see the latest complaint details.' : err.message);
@@ -111,7 +111,7 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
     if (!proof) return;
     const body = new FormData();
     body.set('photo', proof); body.set('note', note);
-    run(`/reports/${id}/proof`, body, 'Repair photo verified. Waiting for citizen confirmation.');
+    run(`/reports/${id}/proof`, body, 'Repair photo submitted. Waiting for citizen confirmation.');
   }
   async function copyCode() {
     try { await navigator.clipboard.writeText(report.tracking_code); setMessage('Tracking code copied.'); }
@@ -179,9 +179,9 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
       {submitting && <form onSubmit={sendProof} className="proof-form"><label>Resolution photo<input type="file" required
         accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => setProof(event.target.files[0] || null)} /></label>
         {preview && <img className="proof-preview" src={preview} alt="Resolution photo preview" />}
-        <button className="button primary" disabled={busy || !proof}>{busy ? 'Checking repair photo…' : 'Verify and submit repair'}</button></form>}
+        <button className="button primary" disabled={busy || !proof}>{busy ? 'Submitting repair photo…' : 'Submit repair evidence'}</button></form>}
       {legacy && <button type="button" className="button secondary" disabled={busy}
-        onClick={() => run(`/reports/${id}/reprocess-proof`, {}, 'Legacy evidence reviewed.')}>Recheck repair photo</button>}
+        onClick={() => run(`/reports/${id}/reprocess-proof`, {}, 'Existing repair photo sent for citizen review.')}>Send existing photo for citizen review</button>}
       <div className="actions">{permitted.map((action) => <button key={action} type="button"
         className={`button ${['reopen', 'return', 'reject', 'cancel'].includes(action) ? 'secondary' : 'primary'}`}
         disabled={busy} onClick={() => runAction(action)}>{actionLabels[action]}</button>)}</div>
@@ -199,7 +199,7 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
         {assessmentByType.duplicate && <div className="assessment"><strong>Duplicate check</strong>
           <p>{report.follows_duplicate ? 'Linked to an existing complaint'
             : report.possible_duplicate ? 'Possible match flagged for review' : 'No existing matching complaint found'}</p></div>}
-        {assessmentByType.resolution && <div className="assessment"><strong>Repair photo check</strong>
+        {user.role === 'admin' && assessmentByType.resolution && <div className="assessment"><strong>Earlier repair photo assessment</strong>
           <p>{assessmentByType.resolution.explanation || 'Earlier repair evidence recorded.'}</p></div>}
         {!!report.feedback.length && <><h3>{report.submission_type === 'guest' ? 'Guest feedback' : 'Citizen feedback'}</h3>{report.feedback.map((item) => <div className="assessment" key={item.created_at}>
           <strong>{item.confirmed ? 'Repair confirmed' : 'Repair disputed'}{item.rating && ` · ${item.rating}/5`}</strong>

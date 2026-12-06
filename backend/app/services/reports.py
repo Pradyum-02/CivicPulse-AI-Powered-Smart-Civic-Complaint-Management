@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from . import storage
 from app.core.config import settings
 from app.core.db import engine, many, one, routing_lock, sql
-from app.ai.evidence import perceptual_match, require_intake, summary, verify_repair, visual_signature
+from app.ai.evidence import perceptual_match, require_intake, visual_signature
 from app.ai.images import photo_from_bytes, read_photo
 from app.core.security import require
 
@@ -275,11 +275,14 @@ def duplicate(db, report, photo, signature):
 
 
 def media_row(db, report_id, actor_id, path, kind, photo, signature=None):
+    if kind == "before" and signature is None:
+        signature = visual_signature(photo)
     sql(db, """insert into civicpulse_demo.report_media
                (report_id,uploaded_by,kind,bucket,object_path,sha256,perceptual_hash,mime_type,visual_signature)
                values (:id,:actor,:kind,:bucket,:path,:sha,:hash,'image/jpeg',cast(:signature as jsonb))""",
         id=report_id, actor=actor_id, kind=kind, bucket=settings().supabase_storage_bucket,
-        path=path, sha=photo.sha256, hash=photo.fingerprint, signature=json.dumps(signature or visual_signature(photo)))
+        path=path, sha=photo.sha256, hash=photo.fingerprint,
+        signature=json.dumps(signature) if signature is not None else None)
 
 
 def object_path(report_id, kind):
@@ -494,18 +497,7 @@ def guest_evidence(code, token):
     return {row["kind"]: storage.signed(row["object_path"]) for row in rows} | {"review_id": review_id}
 
 
-def assess_repair(db, report, classifier, photo):
-    before = one(db, """select m.sha256,m.object_path,c.code from civicpulse_demo.report_media m
-                        join civicpulse_demo.categories c on c.id=:category
-                       where m.report_id=:id and m.kind='before' and m.bucket=:bucket
-                       order by m.created_at desc limit 1""", id=report["id"],
-                 category=report["category_id"], bucket=settings().supabase_storage_bucket)
-    if not before:
-        raise HTTPException(409, "The original evidence is unavailable. Ask an administrator to review this complaint.")
-    return verify_repair(classifier, storage.download(before["object_path"]), photo, before["code"], before["sha256"])
-
-
-def submit_proof(user, report_id, photo_file, note, classifier):
+def submit_proof(user, report_id, photo_file, note):
     require(user, "worker")
     path = None
     try:
@@ -518,42 +510,31 @@ def submit_proof(user, report_id, photo_file, note, classifier):
                        id=report_id, worker=user["id"]):
                 raise HTTPException(409, "This complaint needs an active worker assignment.")
             photo = read_photo(photo_file)
-            outcome = assess_repair(db, report, classifier, photo)
-            assessment(db, report_id, "resolution", outcome)
-            if outcome["decision"] == "verified":
-                path = object_path(report_id, "after")
-                storage.upload(path, photo.jpeg)
-                media_row(db, report_id, user["id"], path, "after", photo)
-                transition(db, report, user["id"], "pending_confirmation", note or "Repair photo verified automatically.")
+            path = object_path(report_id, "after")
+            storage.upload(path, photo.jpeg)
+            media_row(db, report_id, user["id"], path, "after", photo)
+            transition(db, report, user["id"], "pending_confirmation", note or "Repair photo submitted for citizen review.")
     except Exception:
         if path is not None:
             cleanup_failed_upload(path)
         raise
-    if outcome["decision"] != "verified":
-        raise HTTPException(503 if outcome["decision"] == "unavailable" else 422,
-                            outcome["details"]["explanation"])
-    return {"status": "pending_confirmation", "verification": summary(outcome)}
+    return {"status": "pending_confirmation"}
 
 
-def reprocess_legacy(user, report_id, classifier):
+def reprocess_legacy(user, report_id):
     require(user, "admin")
     with engine().begin() as db:
         report = get_report(db, user, report_id, lock=True)
         if report["status"] != "pending_approval" or report["follows_duplicate"]:
-            raise HTTPException(409, "Only legacy evidence awaiting approval can be rechecked.")
-        last = one(db, """select object_path from civicpulse_demo.report_media
+            raise HTTPException(409, "Only legacy evidence awaiting approval can be sent for citizen review.")
+        last = one(db, """select object_path,mime_type from civicpulse_demo.report_media
                        where report_id=:id and kind='after' and bucket=:bucket
                        order by created_at desc limit 1""", id=report_id, bucket=settings().supabase_storage_bucket)
         if not last:
             raise HTTPException(409, "No previous repair photograph is available.")
-        photo = photo_from_bytes(storage.download(last["object_path"]), "image/jpeg")
-        outcome = assess_repair(db, report, classifier, photo)
-        if outcome["decision"] == "unavailable":
-            raise HTTPException(503, "Automatic repair verification is temporarily unavailable.")
-        assessment(db, report_id, "resolution", outcome)
-        status = "pending_confirmation" if outcome["decision"] == "verified" else "in_progress"
-        transition(db, report, user["id"], status, outcome["details"]["explanation"])
-    return {"status": status, "verification": summary(outcome)}
+        photo_from_bytes(storage.download(last["object_path"]), last["mime_type"] or "image/jpeg")
+        transition(db, report, user["id"], "pending_confirmation", "Existing repair photo sent for citizen review.")
+    return {"status": "pending_confirmation"}
 
 
 def signed_media(user, report_id, media_id):

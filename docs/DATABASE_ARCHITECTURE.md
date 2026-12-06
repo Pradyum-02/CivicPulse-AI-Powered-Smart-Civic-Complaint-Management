@@ -67,7 +67,7 @@ The assignment transaction uses PostGIS `ST_Covers` and prefers the smallest ove
 submitted → assigned → in_progress → pending_confirmation → resolved
 ```
 
-The worker proof route locks the complaint and checks the assigned account, active assignment and workflow status before decoding. ORB and contrast-normalized SIFT match the before and after scene using robust geometric fitting. CLIP evaluates category-specific cleared, unresolved and unclear prompts. Failed checks record an assessment and leave the complaint in progress. Successful checks write the media reference, verified assessment, remarks, status and history together. Legacy `pending_approval` rows remain reviewable. Admin rechecks can apply current verification, or an administrator can record a reason for an exceptional decision.
+The worker proof route locks the complaint and checks the assigned account, active assignment and workflow status before decoding. It validates format, size and file integrity, uploads to private storage and writes the media reference, remarks, status and history together. The reporter reviews the repair. An administrator can forward stored evidence on legacy `pending_approval` rows after a file integrity check. Historical AI assessments remain in the audit record.
 
 The citizen or guest confirms or reopens the specific status event associated with the reviewed evidence. An event can have one feedback entry. Report row locks keep transitions, feedback and assignment state consistent. Confirmation records a resolution timestamp and closes the assignment. Reopening retains earlier evidence and keeps or selects an eligible worker, or returns the complaint to the queue.
 

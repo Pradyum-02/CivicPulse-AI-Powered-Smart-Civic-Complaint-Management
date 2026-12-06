@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from app.core.config import settings
 from app.core.db import engine, many, one, sql
 from app.core.rate_limit import RateLimiter
-from app.ai.images import Classifier, photo_from_bytes
+from app.ai.images import MAX_UPLOAD, Classifier, photo_from_bytes
 from app.ai.evidence import intake_assessment, result
 from app.api import guest as guest_api, reports as reports_api
 from app.main import app
@@ -52,14 +52,8 @@ def deterministic_assessments(monkeypatch):
     def intake(_classifier, photo):
         return result("accepted", "Fixture photo accepted.", label="pothole" if photo.sha256 == road_hash else "garbage")
 
-    def repair(_classifier, _original, after, category, original_sha):
-        if after.sha256 == original_sha:
-            return result("reuse", "Upload a new photo.")
-        return result("verified", "Fixture repair verified.", label=category)
-
     monkeypatch.setattr(reports_api, "intake_assessment", intake)
     monkeypatch.setattr(guest_api, "intake_assessment", intake)
-    monkeypatch.setattr(reports, "verify_repair", repair)
 
 
 @pytest.fixture
@@ -137,7 +131,7 @@ def test_validation_and_model_unavailability(accounts, tmp_path):
     assert fallback["decision"] in {"unavailable", "invalid"} and fallback["confidence"] is None
 
 
-def test_resolution_and_reopening(accounts, complaint_factory):
+def test_resolution_and_reopening(accounts, complaint_factory, monkeypatch):
     citizen, worker, admin = (accounts[role] for role in ("citizen", "waste", "admin"))
     created = complaint_factory()
     assert created["status"] == "assigned"
@@ -156,10 +150,20 @@ def test_resolution_and_reopening(accounts, complaint_factory):
     assert citizen.post(url + "/actions/start", json={}).status_code == 403
     assert admin.post(url + "/actions/approve", json={"note": "QA exception"}).status_code == 409
     assert worker.post(url + "/actions/start", json={}).json()["status"] == "in_progress"
-    bad_proof = {"photo": ("same.png", fixture_photo(37), "image/png")}
-    assert worker.post(url + "/proof", files=bad_proof).status_code == 422
-    proof = {"photo": ("after.png", fixture_photo(37, after=True), "image/png")}
-    assert worker.post(url + "/proof", files=proof).json()["status"] == "pending_confirmation"
+    # Reusing the original and a different viewpoint are decisions for the citizen.
+    monkeypatch.setattr(app.state, "classifier", None)
+    original = {"photo": ("same.png", fixture_photo(37), "image/png")}
+    assert accounts["roads"].post(url + "/proof", files=original).status_code == 404
+    assert citizen.post(url + "/proof", files=original).status_code == 403
+    for payload, expected in ((("broken.png", b"invalid", "image/png"), 422),
+                              (("wrong.jpg", fixture_photo(37), "image/jpeg"), 415),
+                              (("oversize.png", b"p" * (MAX_UPLOAD + 1), "image/png"), 413)):
+        assert worker.post(url + "/proof", files={"photo": payload}).status_code == expected
+    unchanged = worker.get(url).json()
+    assert unchanged["status"] == "in_progress"
+    assert [item["kind"] for item in unchanged["media"]] == ["before"]
+    assert worker.post(url + "/proof", files=original).json()["status"] == "pending_confirmation"
+    proof = {"photo": ("after.png", fixture_photo(88), "image/png")}
     assert worker.post(url + "/proof", files=proof).status_code == 409
     assert worker.post(url + "/actions/confirm", json={}).status_code == 403
     review_id = citizen.get(url).json()["review_id"]
@@ -181,7 +185,9 @@ def test_resolution_and_reopening(accounts, complaint_factory):
     assert detail["feedback"][0]["confirmed"] is True
     assert len(detail["feedback"]) == 2
     assert detail["resolved_at"]
-    assert any(item["assessment_type"] == "resolution" for item in detail["assessments"])
+    after = next(item for item in detail["media"] if item["kind"] == "after")
+    assert citizen.get(url + f"/media/{after['id']}").headers["content-type"] == "image/jpeg"
+    assert all(item["assessment_type"] != "resolution" for item in detail["assessments"])
 
 
 def test_duplicates_and_ward_restrictions(accounts, complaint_factory):

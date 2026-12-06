@@ -2,7 +2,7 @@
 
 **Smart Civic Issue Reporting & Resolution System**
 
-CivicPulse lets guests and registered citizens report an issue from a phone. Image checks run locally before intake. Eligible workers receive assignments and submit repair photos for automatic verification. The original reporter confirms the repair or reopens the complaint. Administrators monitor queues, capacity, overdue work and legacy exceptions.
+CivicPulse lets guests and registered citizens report an issue from a phone. AI image checks run locally before complaint intake. Eligible workers receive assignments and submit repair photos for citizen review. The original reporter confirms the repair or reopens the complaint. Administrators monitor queues, capacity, overdue work and legacy exceptions.
 
 ## Run on Windows
 
@@ -78,9 +78,9 @@ The local seed includes two synthetic wards, 12 synthetic complaints and four wa
 
 Choose **Report an Issue**, upload a clear photo, choose a category and select a location by map, coordinates or geolocation. A guest enters a name and mobile number. A signed-in citizen's name and saved mobile number are prefilled. An older account can save its mobile number with its first submission. The description is optional.
 
-Save the guest tracking number and the separate private confirmation key from the receipt. The public timeline shows progress. The key unlocks the original photo and, once a repair is verified, the after-photo and the confirmation controls. Earlier tracking codes and keys continue to work. Linked duplicates have their own tracking number and follow the original complaint’s progress.
+Save the guest tracking number and the separate private confirmation key from the receipt. The public timeline shows progress. The key unlocks the original photo and, once a worker submits repair evidence, the after-photo and the confirmation controls. Earlier tracking codes and keys continue to work. Linked duplicates have their own tracking number and follow the original complaint’s progress.
 
-Workers submit an after-photo from their own assignment. The automated checks compare scene features and look for evidence that the specific issue has cleared. A verified photo goes to citizen confirmation. A failed check keeps the complaint open and asks for a clearer photo showing the original surroundings. An administrator can recheck legacy repairs, approve a legacy exception with an audit note or return it for new evidence.
+Workers submit an after-photo from their own assignment. CivicPulse checks the file format, size and integrity and saves the photo privately. The complaint moves to pending citizen confirmation as soon as the submission succeeds. An administrator can send previously stored photos from legacy approval records to citizen review.
 
 Routing matches scope, department, ward and active workload. Where the relevant ward map is empty, a wardless worker can cover their department. For hosted development, `HOSTED_WARDLESS_WORKER_IDS` can list the UUIDs of linked demo workers explicitly authorized to handle regular, wardless complaints in their own department. Once regular wards are configured, complaints outside those wards wait for coverage.
 
