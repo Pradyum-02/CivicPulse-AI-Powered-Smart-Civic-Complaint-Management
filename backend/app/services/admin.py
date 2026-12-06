@@ -132,7 +132,14 @@ def metrics(user):
         extras = one(db, """select count(*)::int as total,
                       count(*) filter (where due_at<now() and status not in
                         ('resolved','cancelled','rejected'))::int as overdue,
-                      count(*) filter (where priority in ('high','critical'))::int as high_priority
+                      count(*) filter (where priority in ('high','critical'))::int as high_priority,
+                      count(*) filter (where status in ('submitted','reopened')
+                        and assigned_worker_id is null and not follows_duplicate)::int as unassigned,
+                      count(*) filter (where status='pending_approval' and not follows_duplicate)::int as legacy_review,
+                      round((percentile_cont(.5) within group (order by
+                        extract(epoch from resolved_at-created_at)/3600)
+                        filter (where status='resolved' and not follows_duplicate))::numeric,1)
+                        as median_resolution_hours
                       from civicpulse_demo.reports""")
         departments = many(db, """select d.name,count(r.id)::int as total from civicpulse_demo.departments d
                    left join civicpulse_demo.reports r on r.department_id=d.id group by d.id order by total desc,d.name""")
@@ -152,7 +159,7 @@ def eligibility(user, report_id):
     require(user, "admin")
     with engine().connect() as db:
         report = get_report(db, user, report_id)
-        return eligible(db, report) if report["status"] in ASSIGNABLE else []
+        return eligible(db, report) if report["status"] in ASSIGNABLE and not report["follows_duplicate"] else []
 
 
 def reassign(user, report_id, worker_id):
@@ -160,7 +167,7 @@ def reassign(user, report_id, worker_id):
     with engine().begin() as db:
         routing_lock(db)
         report = get_report(db, user, report_id, lock=True)
-        if report["status"] not in ASSIGNABLE:
+        if report["status"] not in ASSIGNABLE or report["follows_duplicate"]:
             raise HTTPException(409, "This complaint cannot be reassigned at its current status.")
         if worker_id == report["assigned_worker_id"]:
             return {"status": report["status"]}

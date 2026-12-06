@@ -50,21 +50,23 @@ def live_sign_in(upstream_logins, monkeypatch):
                 # The worker uses the primary-key convention. The other test rows use the explicit mapping.
                 user_id = identity if label == "worker" else uuid4()
                 sql(db, """insert into civicpulse_demo.users
-                    (id,role,name,login_id,department_id,is_demo,supabase_auth_id)
+                    (id,role,name,login_id,department_id,ward_id,is_demo,supabase_auth_id)
                     values (:id,:role,'Temporary live Auth test',:login,
-                    (select id from civicpulse_demo.departments where code=:department),true,:identity)""",
+                    (select id from civicpulse_demo.departments where code=:department),:ward,true,:identity)""",
                     id=user_id, role=role, login=f"live-auth-qa-{uuid4().hex}", department=department,
+                    ward=stable("ward-east") if role == "worker" else None,
                     identity=None if label == "worker" else identity)
                 subjects[label] = user_id
             for label, (_, _, category) in CASES.items():
                 if not category:
                     continue
                 report = one(db, """insert into civicpulse_demo.reports
-                    (citizen_id,category_id,department_id,title,latitude,longitude,due_at,is_demo)
-                    select :citizen,id,department_id,'Temporary live Auth assignment test',0,0,now()+interval '1 hour',true
+                    (citizen_id,category_id,department_id,ward_id,title,latitude,longitude,due_at,is_demo)
+                    select :citizen,id,department_id,:ward,'Temporary live Auth assignment test',
+                           12.95,77.66,now()+interval '1 hour',true
                     from civicpulse_demo.categories where code=:category
                     returning id,department_id,ward_id,is_demo,status""",
-                    citizen=stable("demo-citizen"), category=category)
+                    citizen=stable("demo-citizen"), ward=stable("ward-east"), category=category)
                 reports[label] = report["id"]
                 history(db, report["id"], None, None, "submitted")
                 workers = eligible(db, report)

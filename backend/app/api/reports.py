@@ -6,11 +6,13 @@ from uuid import UUID
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, RedirectResponse
 
+from app.ai.evidence import intake_assessment, summary
 from app.ai.images import read_photo
 from app.core.config import settings
+from app.core.rate_limit import limit
 from app.core.security import require
 from app.services import admin, reports, storage
-from .schemas import Action, ActionInput, User
+from .schemas import Action, ActionInput, User, mobile_number
 
 
 router = APIRouter()
@@ -24,26 +26,28 @@ def catalog(_user: User):
 @router.post("/api/analysis")
 def analyze(request: Request, user: User, photo: Annotated[UploadFile, File()]):
     require(user, "citizen")
-    return request.app.state.classifier.assess(read_photo(photo))
+    limit(request, "registered-analysis", 20, 60)
+    return summary(intake_assessment(request.app.state.classifier, read_photo(photo)))
 
 
 @router.post("/api/reports", status_code=201)
 def create_report(
     request: Request, user: User, photo: Annotated[UploadFile, File()],
-    title: Annotated[str, Form(min_length=5, max_length=120)],
-    description: Annotated[str, Form(min_length=10, max_length=2500)],
     latitude: Annotated[float, Form(ge=-90, le=90)],
     longitude: Annotated[float, Form(ge=-180, le=180)],
-    category: Annotated[str, Form(max_length=40)],
+    category: Annotated[str, Form(min_length=1, max_length=40)],
+    title: Annotated[str, Form(max_length=120)] = "",
+    description: Annotated[str, Form(max_length=2500)] = "",
+    phone: Annotated[str | None, Form(max_length=30)] = None,
     address: Annotated[str | None, Form(max_length=250)] = None,
 ):
     require(user, "citizen")
+    limit(request, "registered-report", 12, 60)
     clean_title, clean_description = title.strip(), description.strip()
-    if len(clean_title) < 5 or len(clean_description) < 10:
-        raise HTTPException(422, "Enter a title and description with enough detail.")
+    clean_phone = user.get("phone") or mobile_number(phone)
     image = read_photo(photo)
     return reports.create(user, clean_title, clean_description, latitude, longitude, address,
-                          category, image, request.app.state.classifier.assess(image))
+                          category, image, intake_assessment(request.app.state.classifier, image), phone=clean_phone)
 
 
 @router.get("/api/reports")
@@ -61,15 +65,21 @@ def report_detail(report_id: UUID, user: User):
 
 @router.post("/api/reports/{report_id}/actions/{action}")
 def report_action(report_id: UUID, action: Action, payload: ActionInput, user: User):
-    return reports.apply_action(user, report_id, action, (payload.note or "").strip() or None, payload.rating)
+    return reports.apply_action(user, report_id, action, (payload.note or "").strip() or None,
+                                payload.rating, payload.review_id)
 
 
 @router.post("/api/reports/{report_id}/proof")
 def report_proof(
-    report_id: UUID, user: User, photo: Annotated[UploadFile, File()],
+    request: Request, report_id: UUID, user: User, photo: Annotated[UploadFile, File()],
     note: Annotated[str | None, Form(max_length=1000)] = None,
 ):
-    return reports.submit_proof(user, report_id, photo, (note or "").strip() or None)
+    return reports.submit_proof(user, report_id, photo, (note or "").strip() or None, request.app.state.classifier)
+
+
+@router.post("/api/reports/{report_id}/reprocess-proof")
+def report_reprocess(request: Request, report_id: UUID, user: User):
+    return reports.reprocess_legacy(user, report_id, request.app.state.classifier)
 
 
 @router.get("/api/reports/{report_id}/media/{media_id}")

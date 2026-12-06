@@ -61,3 +61,46 @@ A dedicated `civicpulse_app` PostgreSQL login was provisioned under migration `2
 | Guest assignment and tracking | Both guest complaints routed automatically to the expected worker. The administrator loaded both repair photos and approved the garbage report. Public tracking reflected the approval. |
 
 Direct Supabase queries confirmed one new registered citizen, three labeled verification reports, two active assignments and four corresponding objects in the private bucket. The existing records were preserved. The browser and backend remained on the hosted profile at completion.
+
+## AI automation upgrade, 6 December 2026
+
+### Worker permission error
+
+In the pre-fix hosted browser, a worker opened an assigned complaint and previewed the repair photo. Signing in as the administrator in a second tab replaced the shared HttpOnly session cookie. The first tab still rendered the worker workspace. Its request to the correct worker proof endpoint returned HTTP 403 and the backend saw the administrator session. The hosted UUID links and complaint assignment were valid. CivicPulse now refreshes the displayed identity across tabs and checks that an actor-bound request matches the authenticated cookie. In Chrome, the old workspace closed and an intentionally stale request returned HTTP 409.
+
+### CPU image evaluation
+
+The benchmark retains the original quantized CLIP ViT-B/32 and compares its original rules with the new file, image quality, semantic and regional checks. Twenty holdout inputs included eight labeled civic images and twelve invalid or unrelated inputs. Sources, licenses and crops are recorded in the manifest. Synthetic inputs include solid screens, a spot, blur, corrupt bytes and one dimmed pothole photograph. The genuine pair used to calibrate geometry is reported separately. [Evaluation manifest](../scripts/evaluation_sources.json)
+
+| Holdout result | Original classifier and guest policy | Upgrade |
+| --- | ---: | ---: |
+| Correct civic category | 4/8 (50.0%) | 7/8 (87.5%) |
+| Macro precision | 0.50 | 1.00 |
+| Macro recall | 0.47 | 0.93 |
+| Macro F1 | 0.43 | 0.96 |
+| Invalid or unrelated blocked | 6/12 | 12/12 |
+| False acceptance | 50.0% | 0.0% |
+| False rejection of civic photos | 0.0% | 12.5% |
+| CPU median / p95 | 105 / 124 ms | 139 / 697 ms |
+
+The original guest policy admitted cases the model could classify only tentatively. Current accuracy treats a request for another photo as an abstention. CPU timings cover image assessment after decoding, without network time. The sample is small and several supported classes lack enough labeled examples to estimate per-class accuracy.
+
+- The image duplicate check matched an exact copy and a resized, recompressed copy, and separated both unrelated pairs.
+- The genuine pothole pair passed repair verification in about 480 ms on CPU. A genuine rubbish cleanup pair from different viewpoints triggered a retake request. The pipeline refused all five negative pairs, including the original photo, unrelated photos and a blurred after-photo.
+- Geometry and semantic checks support evidence review. They cannot determine whether every image is authentic, infer a missed pickup from collection timing or reliably match locations from sharply different viewpoints.
+
+### Real Chrome and hosted Supabase
+
+- The administrator, Public Works officer and Solid Waste Management worker each signed in through Chrome using their existing Supabase Auth accounts. An unrelated worker's proof request returned 404. The worker's confirmation and admin requests returned 403. An unrelated citizen's complaint request returned 404.
+- In Chrome, black, white, random-spot and unrelated selfie submissions returned 422. An uncertain drain image invoked the regional check and requested another photo. A deliberate category mismatch returned a pothole suggestion.
+- A guest and a registered citizen each submitted a pothole report with an empty description. The reports were assigned to the Public Works officer, and both reached citizen confirmation through verified after-photos. The signed images loaded after refresh. Both reporters confirmed resolution in Chrome. The guest also reopened before confirming, the stale feedback request was denied, and a repeated confirmation created no extra feedback.
+- The guest's private key unlocked the original photo before repair and both photos after verification. Another complaint’s key was denied. Repeated attempts received HTTP 429. A linked duplicate followed the original through reopening and resolution with no worker assignment.
+- The Solid Waste worker submitted evidence for their assigned complaint. Verification asked for a retake because the tested cleanup photos showed different viewpoints. Supabase confirmed the complaint remained in progress with the original photo, the verification assessment and its active assignment. This test covered the retake path for Solid Waste.
+- Direct hosted queries confirmed the resolved reports, review history, hashed-key workflow, feedback, closed assignments and ten private QA image objects. Cleanup removed the seven exact QA reports, two QA citizen accounts and ten QA images. Subsequent queries returned zero matching QA rows and objects. The hosted bucket remained private and all 19 pre-existing public tables remained present.
+- The additive migration `20261206051311` is recorded in both the hosted and local ledgers. Earlier approval records retain their evidence and status until explicitly reviewed.
+
+### Regression checks and workspace size
+
+The backend passed 12 workflow tests, three tests of live Supabase Auth with isolated local assignments, and four hosted Auth, PostgreSQL or Storage checks. Frontend ESLint and the production build passed. All six automated Chrome regressions passed on the explicit local profile, with separate headed Chrome verification against hosted Supabase as described above. The local verifier confirmed both five-event workflows and removed their test rows and photos.
+
+The workspace measured 1,277,980,884 bytes at the start. Immediately before cleanup it measured 1,410,449,917 bytes. Removing 7,465,795 bytes of transient source downloads and search results brought it to 1,402,984,122 bytes. Measurements include the browser profiles, the local database, installed dependencies and fixtures. The runtime retains one ONNX model and the required OpenCV installation.

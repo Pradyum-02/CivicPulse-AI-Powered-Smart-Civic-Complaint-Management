@@ -1,7 +1,8 @@
+import re
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import Depends
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.core.security import actor
@@ -22,11 +23,20 @@ class Register(Login):
     login_id: LoginId
     password: str = Field(min_length=10, max_length=128)
     name: str = Field(min_length=2, max_length=100)
+    phone: str | None = Field(default=None, max_length=30)
 
 
 class ActionInput(BaseModel):
     note: str | None = Field(default=None, max_length=1000)
     rating: int | None = Field(default=None, ge=1, le=5)
+    review_id: int | None = Field(default=None, gt=0)
+
+
+def mobile_number(value):
+    clean = re.sub(r"[ ()-]", "", (value or "").strip())
+    if not re.fullmatch(r"\+?[0-9]{8,15}", clean):
+        raise HTTPException(422, "Enter a mobile number with 8 to 15 digits.")
+    return clean
 
 
 class AssignmentInput(BaseModel):

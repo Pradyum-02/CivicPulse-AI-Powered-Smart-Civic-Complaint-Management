@@ -12,12 +12,8 @@ from app.core.config import settings
 from app.core.db import engine, many, one, sql
 from app.services import storage
 
-QA = ROOT / ".runtime/qa/phase2"
-EXPECTED = ["submitted", "assigned", "in_progress", "pending_approval", "pending_confirmation", "resolved"]
-DESCRIPTIONS = {
-    "registered": "This is a synthetic end-to-end verification complaint.",
-    "guest": "Synthetic Phase 2 guest browser verification.",
-}
+QA = ROOT / ".runtime/qa/automation/chrome-local"
+EXPECTED = ["submitted", "assigned", "in_progress", "pending_confirmation", "resolved"]
 
 
 def load(name):
@@ -29,12 +25,14 @@ def verify_and_clean():
         raise RuntimeError("This verifier is restricted to the standalone development database.")
     outcomes, paths, ids = [], [], []
     with engine().begin() as db:
-        for origin, description in DESCRIPTIONS.items():
+        for origin in ("registered", "guest"):
             capture = load(origin)
-            row = one(db, """select id,tracking_code,title,description,submission_type,is_demo,
+            row = one(db, """select id,tracking_code,title,description,submission_type,is_demo,guest_name,
                    citizen_id is null as anonymous,status, resolved_at
                    from civicpulse_demo.reports where tracking_code=:code for update""", code=capture["code"])
-            if (not row or row["description"] != description or row["submission_type"] != origin
+            if (not row or row["description"] or row["submission_type"] != origin
+                    or (origin == "registered" and not row["title"].startswith("Automation Browser QA"))
+                    or (origin == "guest" and row["guest_name"] != "Automation Browser QA Guest")
                     or not row["is_demo"] or (capture.get("id") and str(row["id"]) != capture["id"])):
                 raise RuntimeError("The browser capture does not match the current synthetic report.")
             ids.append(row["id"])

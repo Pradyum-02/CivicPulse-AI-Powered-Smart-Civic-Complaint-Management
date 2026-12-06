@@ -25,6 +25,7 @@ export default function AuthScreen({ mode, notice, onAuth }) {
     <Notice>{notice}</Notice>
     <form className="auth-form" onSubmit={submit}>
       {register && <label>Full name<input name="name" minLength={2} maxLength={100} autoComplete="name" required /></label>}
+      {register && <label>Mobile number (optional)<input name="phone" type="tel" autoComplete="tel" maxLength={30} /></label>}
       <label>{admin ? 'Administrator email or login ID' : register ? 'Login ID' : 'Email or login ID'}
         <input name={admin ? 'email' : 'login_id'} autoComplete="username" minLength={3} maxLength={register ? 64 : 254} required />
       </label>

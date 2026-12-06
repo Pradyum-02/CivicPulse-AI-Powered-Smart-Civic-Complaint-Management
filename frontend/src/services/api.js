@@ -20,9 +20,10 @@ export async function api(path, options = {}) {
       window.dispatchEvent(new window.Event(sessionChangedEvent));
     }
     const detail = data?.detail;
-    const message = Array.isArray(detail) ? detail.map((item) => item.message).join(' ') : detail;
+    const message = Array.isArray(detail) ? detail.map((item) => item.message).join(' ') : detail?.message || detail;
     const error = new Error(message || 'CivicPulse could not complete the request. Try again.');
     error.status = response.status;
+    error.suggestedCategory = detail?.suggested_category;
     throw error;
   }
   return data;

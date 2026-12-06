@@ -56,7 +56,7 @@ def photo_from_bytes(raw, mime):
             source.verify()
         with Image.open(BytesIO(raw)) as source:
             image = ImageOps.exif_transpose(source).convert("RGB")
-    except (OSError, ValueError, Image.DecompressionBombError):
+    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
         raise HTTPException(422, "This file could not be decoded as a photo.") from None
     image.thumbnail((1600, 1600), Image.Resampling.LANCZOS)
     out = BytesIO()
@@ -76,7 +76,6 @@ class Classifier:
         self.lock = Lock()
         if not (directory / "model_quantized.onnx").is_file() or not (directory / "tokenizer.json").is_file():
             return
-        import numpy as np
         import onnxruntime as ort
         from tokenizers import Tokenizer
 
@@ -84,10 +83,15 @@ class Classifier:
         options.intra_op_num_threads = 3
         self.model = ort.InferenceSession(str(directory / "model_quantized.onnx"), options,
                                           providers=["CPUExecutionProvider"])
-        tokenizer = Tokenizer.from_file(str(directory / "tokenizer.json"))
-        tokenizer.enable_padding(pad_id=49407, pad_token="<|endoftext|>")
-        tokens = tokenizer.encode_batch(list(PROMPTS.values()))
-        self.text = {
+        self.tokenizer = Tokenizer.from_file(str(directory / "tokenizer.json"))
+        self.tokenizer.enable_padding(pad_id=49407, pad_token="<|endoftext|>")
+        self.text = self.encode(PROMPTS)
+
+    def encode(self, prompts):
+        import numpy as np
+
+        tokens = self.tokenizer.encode_batch(list(prompts.values()))
+        return {
             "input_ids": np.array([token.ids for token in tokens], dtype=np.int64),
             "attention_mask": np.array([token.attention_mask for token in tokens], dtype=np.int64),
         }
@@ -104,6 +108,17 @@ class Classifier:
             return self.last_result
 
     def predict(self, image):
+        scores = self.scores(image, PROMPTS, self.text)
+        label, next_label = sorted(scores, key=scores.get, reverse=True)[:2]
+        score = scores[label]
+        decision = "manual_review"
+        if score >= 0.60 and score - scores[next_label] >= 0.20:
+            decision = "unsupported" if label == "other" else "suggested"
+        return {"model_name": "CLIP ViT-B/32 (ONNX int8)", "predicted_label": label,
+                "confidence": score, "decision": decision,
+                "details": {"threshold": 0.60, "minimum_margin": 0.20, "score_type": "prompt-relative softmax"}}
+
+    def scores(self, image, prompts, text=None):
         import numpy as np
 
         resized = ImageOps.fit(image, (224, 224), method=Image.Resampling.BICUBIC)
@@ -111,16 +126,8 @@ class Classifier:
         pixels = (pixels - np.array([0.48145466, 0.4578275, 0.40821073], dtype=np.float32))
         pixels /= np.array([0.26862954, 0.26130258, 0.27577711], dtype=np.float32)
         logits = self.model.run(["logits_per_image"],
-                                self.text | {"pixel_values": pixels.transpose(2, 0, 1)[None]})[0][0]
+                                (text if text is not None else self.encode(prompts))
+                                | {"pixel_values": pixels.transpose(2, 0, 1)[None]})[0][0]
         scores = np.exp(logits - logits.max())
         scores /= scores.sum()
-        order = scores.argsort()
-        label = list(PROMPTS)[order[-1]]
-        score = float(scores[order[-1]])
-        confident = score >= 0.60 and score - scores[order[-2]] >= 0.20
-        decision = "manual_review"
-        if confident:
-            decision = "unsupported" if label == "other" else "suggested"
-        return {"model_name": "CLIP ViT-B/32 (ONNX int8)", "predicted_label": label,
-                "confidence": score, "decision": decision,
-                "details": {"threshold": 0.60, "minimum_margin": 0.20, "score_type": "prompt-relative softmax"}}
+        return {label: float(score) for label, score in zip(prompts, scores, strict=True)}

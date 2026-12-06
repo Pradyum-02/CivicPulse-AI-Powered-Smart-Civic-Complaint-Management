@@ -6,7 +6,7 @@ const runtime = new URL('../../.runtime/', import.meta.url);
 const env = readFileSync(new URL('local.env', runtime), 'utf8');
 const password = env.match(/^DEMO_PASSWORD=(.+)$/m)?.[1]?.trim();
 
-const files = new URL('qa/phase2/', runtime);
+const files = new URL('qa/automation/chrome-local/', runtime);
 mkdirSync(files, { recursive: true });
 
 async function login(page, user) {
@@ -20,25 +20,9 @@ async function login(page, user) {
   await expect(page).toHaveURL(new RegExp(`/${target}#overview$`));
 }
 
-async function image(page, after = false) {
-  const png = await page.evaluate((fixed) => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 640;
-    canvas.height = 440;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = fixed ? '#cce8d7' : '#d1e2eb';
-    ctx.fillRect(0, 0, 640, 440);
-    ctx.fillStyle = '#475951';
-    ctx.fillRect(0, 220, 640, 220);
-    ctx.fillStyle = '#f5e9c5';
-    ctx.fillRect(0, 343, 640, 8);
-    ctx.fillStyle = '#26372f';
-    if (!fixed) { ctx.fillRect(185, 240, 220, 86); ctx.fillRect(440, 255, 75, 45); }
-    ctx.font = '24px sans-serif';
-    ctx.fillText(fixed ? 'Synthetic QA after repair' : 'Synthetic QA before repair', 24, 58);
-    return canvas.toDataURL('image/png').split(',')[1];
-  }, after);
-  return { name: after ? 'qa-after.png' : 'qa-before.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') };
+function image(after = false) {
+  const name = after ? 'roads-after.jpg' : 'roads-before.jpg';
+  return fileURLToPath(new URL('qa/automation/' + name, runtime));
 }
 
 async function loadedImage(locator) {
@@ -46,43 +30,45 @@ async function loadedImage(locator) {
   await expect.poll(() => locator.evaluate((element) => element.complete && element.naturalWidth > 0)).toBe(true);
 }
 
-test('citizen, worker and administrator complete a complaint through the portals', async ({ browser, baseURL }) => {
+test('citizen confirms a verified repair while the administrator monitors progress', async ({ browser, baseURL }) => {
   const citizen = await browser.newPage({ baseURL });
   const worker = await browser.newPage({ baseURL });
   const admin = await browser.newPage({ baseURL });
-  const title = `Browser QA · Footpath obstruction ${Date.now()}`;
+  const title = `Automation Browser QA · Pothole ${Date.now()}`;
   await citizen.goto('/');
   await citizen.screenshot({ path: fileURLToPath(new URL('login.png', files)) });
   await login(citizen, 'demo-citizen');
   await citizen.getByRole('button', { name: 'Report an issue' }).click();
-  await citizen.getByLabel('Issue photo', { exact: true }).setInputFiles(await image(citizen));
+  await citizen.getByLabel('Issue photo', { exact: true }).setInputFiles(image());
   await loadedImage(citizen.getByAltText('Issue photo preview'));
   await citizen.getByRole('button', { name: 'Suggest a category' }).click();
-  await expect(citizen.getByText(/Model score/)).toBeVisible();
+  await expect(citizen.getByText(/Detected issue/)).toBeVisible();
   await citizen.getByLabel('Latitude', { exact: true }).fill('12.9512');
   await citizen.getByLabel('Longitude', { exact: true }).fill('77.5563');
-  await citizen.getByLabel('Complaint title', { exact: true }).fill(title);
-  await citizen.getByRole('combobox', { name: 'Category', exact: true }).selectOption('garbage');
-  await citizen.getByLabel('Description', { exact: true }).fill('This is a synthetic end-to-end verification complaint.');
+  await citizen.getByLabel('Complaint title (optional)', { exact: true }).fill(title);
+  await citizen.getByRole('combobox', { name: 'Category', exact: true }).selectOption('pothole');
+  const phone = citizen.getByLabel('Mobile number', { exact: true });
+  if (await phone.isEditable()) await phone.fill('5557770011');
+  await expect(citizen.getByLabel('Description (optional)', { exact: true })).toHaveValue('');
   await citizen.getByRole('button', { name: 'Submit complaint' }).click();
   await expect(citizen.getByRole('heading', { name: title, exact: true })).toBeVisible();
-  await expect(citizen.getByText('Demo Waste Worker', { exact: true })).toBeVisible();
+  await expect(citizen.getByText('Demo Roads Worker', { exact: true })).toBeVisible();
   await loadedImage(citizen.getByAltText('Original complaint photo'));
   const id = new URL(citizen.url()).hash.split('/')[1];
   const tracked = await (await citizen.request.get(`/api/reports/${id}`)).json();
   const code = tracked.tracking_code;
   writeFileSync(new URL('registered.json', files), JSON.stringify({ id, code, title }));
 
-  await login(worker, 'demo-waste');
+  await login(worker, 'demo-roads');
   await worker.getByRole('link', { name: 'Complaints', exact: true }).click();
   await worker.getByRole('button', { name: new RegExp(title) }).click();
   await loadedImage(worker.getByAltText('Original complaint photo'));
   await expect(worker.getByRole('region', { name: 'Complaint location map' })).toBeVisible();
   await worker.getByRole('button', { name: 'Start work' }).click();
-  await worker.getByLabel('Resolution photo', { exact: true }).setInputFiles(await image(worker, true));
+  await worker.getByLabel('Resolution photo', { exact: true }).setInputFiles(image(true));
   await loadedImage(worker.getByAltText('Resolution photo preview'));
-  await worker.getByRole('button', { name: 'Submit for approval' }).click();
-  await expect(worker.getByText('Pending approval', { exact: true }).first()).toBeVisible();
+  await worker.getByRole('button', { name: 'Verify and submit repair' }).click();
+  await expect(worker.getByText('Pending citizen confirmation', { exact: true }).first()).toBeVisible();
 
   await login(admin, 'demo-admin');
   await expect(admin.getByRole('heading', { name: 'Complaints by status' })).toBeVisible();
@@ -93,12 +79,12 @@ test('citizen, worker and administrator complete a complaint through the portals
   await expect(admin.getByRole('navigation', { name: 'Complaint pages' })).toContainText('Page 2');
   await admin.getByRole('button', { name: 'Previous page' }).click();
   await admin.getByLabel('Search complaints').fill(code);
-  await admin.getByLabel('Filter by status').selectOption('pending_approval');
+  await admin.getByLabel('Filter by status').selectOption('pending_confirmation');
   await admin.getByRole('button', { name: new RegExp(title) }).click();
   await loadedImage(admin.getByAltText('Original complaint photo'));
   await loadedImage(admin.getByAltText('Resolution photo', { exact: true }));
   await admin.screenshot({ path: fileURLToPath(new URL('admin-review.png', files)) });
-  await admin.getByRole('button', { name: 'Approve repair' }).click();
+  await expect(admin.getByRole('button', { name: 'Approve by exception' })).toHaveCount(0);
   await expect(admin.getByText('Pending citizen confirmation', { exact: true }).first()).toBeVisible();
 
   await citizen.reload();
@@ -161,16 +147,16 @@ test('guest reports without a session and confirms the repair using the private 
   await guest.goto('/');
   await guest.getByRole('link', { name: 'Report an Issue', exact: true }).click();
   await expect(guest.getByRole('heading', { name: 'Report as a guest' })).toBeVisible();
-  await guest.getByLabel('Full name').fill('Synthetic Browser Guest');
+  await guest.getByLabel('Full name').fill('Automation Browser QA Guest');
   await guest.getByLabel('Mobile number').fill('+91 55512 34567');
-  await guest.getByLabel('Issue photo', { exact: true }).setInputFiles(await image(guest));
+  await guest.getByLabel('Issue photo', { exact: true }).setInputFiles(image());
   await guest.getByRole('button', { name: 'Suggest a category' }).click();
-  await expect(guest.getByText(/Model score/)).toBeVisible();
+  await expect(guest.getByText(/Detected issue/)).toBeVisible();
   await guest.getByRole('button', { name: 'Use my location' }).click();
   await expect(guest.getByLabel('Latitude', { exact: true })).toHaveValue('12.953200');
   await guest.getByLabel('Latitude', { exact: true }).fill('12.9534');
-  await guest.getByRole('combobox', { name: 'Category', exact: true }).selectOption('garbage');
-  await guest.getByLabel('Description (optional)', { exact: true }).fill('Synthetic Phase 2 guest browser verification.');
+  await guest.getByRole('combobox', { name: 'Category', exact: true }).selectOption('pothole');
+  await expect(guest.getByLabel('Description (optional)', { exact: true })).toHaveValue('');
   const created = guest.waitForResponse((response) => response.url().endsWith('/api/guest/reports') && response.status() === 201);
   await guest.getByRole('button', { name: 'Submit complaint' }).click();
   const { tracking_code: code, confirmation_key: key } = await (await created).json();
@@ -181,25 +167,25 @@ test('guest reports without a session and confirms the repair using the private 
   await guest.getByRole('button', { name: 'Track complaint', exact: true }).click();
   await expect(guest.getByLabel('Tracking number')).toHaveValue(code);
   await guest.getByRole('button', { name: 'Track', exact: true }).click();
-  await expect(guest.getByText('Solid Waste Management', { exact: true })).toBeVisible();
+  await expect(guest.getByText('Public Works', { exact: true })).toBeVisible();
 
-  await login(worker, 'demo-waste');
+  await login(worker, 'demo-roads');
   await worker.getByRole('link', { name: 'Complaints', exact: true }).click();
   await worker.getByLabel('Search complaints').fill(code);
-  await worker.getByRole('button', { name: /Garbage or dumping/ }).click();
+  await worker.getByRole('button', { name: /Pothole/ }).click();
   await worker.getByRole('button', { name: 'Start work' }).click();
-  await worker.getByLabel('Resolution photo', { exact: true }).setInputFiles(await image(worker, true));
-  await worker.getByRole('button', { name: 'Submit for approval' }).click();
-  await expect(worker.getByText('Pending approval', { exact: true }).first()).toBeVisible();
+  await worker.getByLabel('Resolution photo', { exact: true }).setInputFiles(image(true));
+  await worker.getByRole('button', { name: 'Verify and submit repair' }).click();
+  await expect(worker.getByText('Pending citizen confirmation', { exact: true }).first()).toBeVisible();
 
   await login(admin, 'demo-admin');
   await admin.getByRole('link', { name: 'Complaints', exact: true }).click();
   await admin.getByLabel('Search complaints').fill(code);
-  await admin.getByRole('button', { name: /Garbage or dumping/ }).click();
+  await admin.getByRole('button', { name: /Pothole/ }).click();
   await expect(admin.getByText('Guest', { exact: true }).first()).toBeVisible();
   await loadedImage(admin.getByAltText('Original complaint photo', { exact: true }));
   await loadedImage(admin.getByAltText('Resolution photo', { exact: true }));
-  await admin.getByRole('button', { name: 'Approve repair' }).click();
+  await expect(admin.getByRole('button', { name: 'Approve by exception' })).toHaveCount(0);
   await expect(admin.getByText('Pending citizen confirmation', { exact: true }).first()).toBeVisible();
   await admin.getByRole('button', { name: 'Sign out' }).click();
   await expect(admin.getByRole('heading', { name: 'Administrator sign in' })).toBeVisible();
@@ -207,12 +193,12 @@ test('guest reports without a session and confirms the repair using the private 
   await guest.getByRole('button', { name: 'Track', exact: true }).click();
   await expect(guest.getByRole('heading', { name: 'Review and confirm the repair' })).toBeVisible();
   await expect(guest.getByText('+91 55512 34567')).toHaveCount(0);
-  await expect(guest.getByText('Synthetic Browser Guest')).toHaveCount(0);
+  await expect(guest.getByText('Automation Browser QA Guest')).toHaveCount(0);
   await guest.getByLabel('Private confirmation key').fill('x'.repeat(43));
-  await guest.getByRole('button', { name: 'Confirm resolution' }).click();
+  await guest.getByRole('button', { name: 'View photos' }).click();
   await expect(guest.getByRole('alert')).toContainText('confirmation key does not match');
   await guest.getByLabel('Private confirmation key').fill(key);
-  await guest.getByRole('button', { name: 'Review repair photos' }).click();
+  await guest.getByRole('button', { name: 'View photos' }).click();
   await loadedImage(guest.getByAltText('Resolution photo', { exact: true }));
   await guest.getByRole('button', { name: 'Confirm resolution' }).click();
   await expect(guest.getByRole('status')).toContainText('Resolution confirmed.');

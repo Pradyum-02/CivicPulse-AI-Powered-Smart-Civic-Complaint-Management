@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Camera, Clock3, Copy, History, MapPin, Sparkles } from 'lucide-react';
-import { api, date, post, readable, statuses } from '../services/api';
+import { api, date, post, statuses } from '../services/api';
 import { Loading, MapView, Notice, Photo, Status } from '../components';
 
 const actionLabels = {
-  start: 'Start work', approve: 'Approve repair', return: 'Return to worker',
-  reject: 'Reject complaint', confirm: 'Confirm resolution', reopen: 'Reopen complaint', cancel: 'Cancel complaint',
+  start: 'Start work', approve: 'Approve by exception', return: 'Return to worker',
+  reject: 'Reject complaint', confirm: 'Confirm resolution', reopen: 'Issue not resolved', cancel: 'Cancel complaint',
 };
 
 function actions(role, state) {
@@ -76,7 +76,7 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
       setReport((current) => ({ ...current, status: result.status }));
       setNote(''); setRating(''); setWorker('');
       if (body instanceof FormData) setProof(null);
-      setMessage(success); onUpdate();
+      setMessage(result.verification?.explanation || success); onUpdate();
       setReport(await api(`/reports/${id}`, { actor: user.id }));
     } catch (err) {
       setError(saved ? 'The change was saved. Refresh to see the latest complaint details.' : err.message);
@@ -86,17 +86,19 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
     }
   }
   function runAction(action) {
-    if (['return', 'reopen', 'reject'].includes(action) && !note.trim()) {
+    if (['approve', 'return', 'reject'].includes(action) && !note.trim()) {
       setError('Enter a reason before continuing.'); return;
     }
-    run(`/reports/${id}/actions/${action}`, { note, rating: rating ? Number(rating) : null }, 'Complaint updated.');
+    run(`/reports/${id}/actions/${action}`, {
+      note, rating: rating ? Number(rating) : null, review_id: report.review_id,
+    }, 'Complaint updated.');
   }
   function sendProof(event) {
     event.preventDefault();
     if (!proof) return;
     const body = new FormData();
     body.set('photo', proof); body.set('note', note);
-    run(`/reports/${id}/proof`, body, 'Resolution proof sent for approval.');
+    run(`/reports/${id}/proof`, body, 'Repair photo verified. Waiting for citizen confirmation.');
   }
   async function copyCode() {
     try { await navigator.clipboard.writeText(report.tracking_code); setMessage('Tracking code copied.'); }
@@ -105,9 +107,12 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
 
   if (!report) return <><button className="button secondary" onClick={onBack}><ArrowLeft size={16} /> Back to complaints</button>
     {error ? <Notice>{error}</Notice> : <Loading />}</>;
-  const permitted = actions(user.role, report.status);
+  const permitted = report.follows_duplicate ? [] : actions(user.role, report.status);
   const submitting = user.role === 'worker' && report.status === 'in_progress';
-  const canAssign = user.role === 'admin' && ['submitted', 'assigned', 'in_progress', 'reopened'].includes(report.status);
+  const canAssign = !report.follows_duplicate && user.role === 'admin'
+    && ['submitted', 'assigned', 'in_progress', 'reopened'].includes(report.status);
+  const legacy = !report.follows_duplicate && user.role === 'admin' && report.status === 'pending_approval';
+  const assessmentByType = Object.fromEntries([...report.assessments].reverse().map((item) => [item.assessment_type, item]));
   const before = report.media.find((media) => media.kind === 'before');
   const after = report.media.find((media) => media.kind === 'after');
   const point = { lat: report.latitude, lon: report.longitude };
@@ -122,11 +127,13 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
       <div className="metadata"><div><small>Tracking code</small><strong className="tracking-code">{report.tracking_code}
         <button className="icon-button" aria-label="Copy tracking code" onClick={copyCode}><Copy size={15} /></button></strong></div>
         <div><small>Department</small><strong>{report.department}</strong></div>
-        <div><small>Assigned worker</small><strong>{report.worker || 'Awaiting assignment'}</strong></div>
+        {!report.follows_duplicate && <div><small>Assigned worker</small><strong>{report.worker || 'Awaiting assignment'}</strong></div>}
         <div><small>Due date</small><strong><Clock3 size={14} /> {date(report.due_at)}</strong></div>
         <div><small>Priority</small><strong className={`priority ${report.priority}`}>{report.priority}</strong>
           {report.priority_reason && <small>{report.priority_reason}</small>}</div></div>
-      {report.possible_duplicate && <div className="analysis-note">Possible duplicate flagged for review. This complaint has its own tracking code.</div>}
+      {report.follows_duplicate
+        ? <div className="analysis-note">This complaint follows an existing report. Its progress updates automatically.</div>
+        : report.possible_duplicate && <div className="analysis-note">Possible duplicate flagged for review.</div>}
       <Notice>{error}</Notice><Notice good>{message}</Notice>
     </section>
     <div className="split">
@@ -156,7 +163,9 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
       {submitting && <form onSubmit={sendProof} className="proof-form"><label>Resolution photo<input type="file" required
         accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => setProof(event.target.files[0] || null)} /></label>
         {preview && <img className="proof-preview" src={preview} alt="Resolution photo preview" />}
-        <button className="button primary" disabled={busy || !proof}>Submit for approval</button></form>}
+        <button className="button primary" disabled={busy || !proof}>{busy ? 'Checking repair photo…' : 'Verify and submit repair'}</button></form>}
+      {legacy && <button type="button" className="button secondary" disabled={busy}
+        onClick={() => run(`/reports/${id}/reprocess-proof`, {}, 'Legacy evidence reviewed.')}>Recheck repair photo</button>}
       <div className="actions">{permitted.map((action) => <button key={action} type="button"
         className={`button ${['reopen', 'return', 'reject', 'cancel'].includes(action) ? 'secondary' : 'primary'}`}
         disabled={busy} onClick={() => runAction(action)}>{actionLabels[action]}</button>)}</div>
@@ -168,11 +177,14 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
           <small>{item.actor || 'CivicPulse'} · {date(item.created_at)}</small>{item.note && <p>{item.note}</p>}</li>)}</ol>
       </section>
       <section className="card form-card"><h2><Sparkles size={19} /> Assessments</h2>
-        {report.assessments.map((item, idx) => <div key={`${item.created_at}-${idx}`} className="assessment">
-          <strong>{readable(item.assessment_type)} · {readable(item.decision)}</strong>
-          <small>{item.model_name}{item.predicted_label && ` · ${readable(item.predicted_label)}`}
-            {item.confidence != null && ` · score ${Math.round(item.confidence * 100)}%`}</small>
-          {item.details.reason && <p>{item.details.reason}</p>}</div>)}
+        {assessmentByType.intake && <div className="assessment">
+          <strong>{assessmentByType.intake.decision === 'accepted' ? 'Image check passed' : 'Original image check recorded'}</strong>
+          {assessmentByType.intake.decision === 'accepted' && <p>Detected issue — {report.category}</p>}</div>}
+        {assessmentByType.duplicate && <div className="assessment"><strong>Duplicate check</strong>
+          <p>{report.follows_duplicate ? 'Linked to an existing complaint'
+            : report.possible_duplicate ? 'Possible match flagged for review' : 'No existing matching complaint found'}</p></div>}
+        {assessmentByType.resolution && <div className="assessment"><strong>Repair photo check</strong>
+          <p>{assessmentByType.resolution.explanation || 'Earlier repair evidence recorded.'}</p></div>}
         {!!report.feedback.length && <><h3>{report.submission_type === 'guest' ? 'Guest feedback' : 'Citizen feedback'}</h3>{report.feedback.map((item) => <div className="assessment" key={item.created_at}>
           <strong>{item.confirmed ? 'Repair confirmed' : 'Repair disputed'}{item.rating && ` · ${item.rating}/5`}</strong>
           {item.comment && <p>{item.comment}</p>}</div>)}</>}

@@ -68,6 +68,11 @@ function Overview({ user, items, metrics, openReport, navigate, loading }) {
       <div className="split"><Chart title="Complaints by status"
         rows={Object.entries(metrics.statuses).map(([name, total]) => ({ name: statuses[name], total }))} />
         <div className="detail-stack"><Chart title="Complaints by department" rows={metrics.departments} />
+          <section className="card form-card"><h2>Operations</h2>
+            <div className="metadata"><div><small>Awaiting assignment</small><strong>{metrics.unassigned}</strong></div>
+              <div><small>Legacy repairs to review</small><strong>{metrics.legacy_review}</strong></div>
+              <div><small>Median time to resolve</small><strong>{metrics.median_resolution_hours == null
+                ? '—' : `${metrics.median_resolution_hours} h`}</strong></div></div></section>
           <Chart title="Waste collection by ward" rows={metrics.waste.map((item) => ({
             name: `${item.ward} · ${readable(item.segregation_status)}`, total: item.total,
           }))} /></div></div>
@@ -169,7 +174,8 @@ export default function Portal({ user, onExit }) {
   }
   function createDone(created) {
     openReport(created.id);
-    setNotice(`Complaint submitted. Tracking code ${created.tracking_code}`);
+    setNotice(created.linked ? `Linked to an existing complaint. Tracking code ${created.tracking_code}`
+      : `Complaint submitted. Tracking code ${created.tracking_code}`);
     refresh();
   }
   return <div className="portal">
@@ -196,7 +202,7 @@ export default function Portal({ user, onExit }) {
           {active === 'reports' && user.role === 'citizen' && <button className="button primary" onClick={() => navigate('create')}><Plus size={17} /> Report an issue</button>}</div>}
         {reportId ? <ReportDetail key={reportId} id={reportId} user={user} onBack={() => navigate('reports')} onUpdate={refresh} />
           : active === 'overview' ? <Overview user={user} items={reports} metrics={metrics} openReport={openReport} navigate={navigate} loading={loading} />
-          : active === 'create' ? <ReportForm catalog={catalog} onCreated={createDone} />
+          : active === 'create' ? <ReportForm catalog={catalog} onCreated={createDone} user={user} />
           : active === 'tracking' ? <Tracking compact />
           : active === 'guide' ? <WasteGuide />
           : active === 'collection' ? <WasteRound />

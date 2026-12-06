@@ -59,7 +59,7 @@ def actor(request: Request):
     except (jwt.InvalidTokenError, TypeError, ValueError):
         raise HTTPException(401, "Please sign in.") from None
     with engine().connect() as db:
-        row = one(db, """select u.id,u.name,u.role,u.login_id,u.department_id,u.ward_id,u.is_demo,
+        row = one(db, """select u.id,u.name,u.role,u.login_id,u.department_id,u.ward_id,u.is_demo,u.phone,
                                 u.supabase_auth_id,s.id as session_id,
                                 case when u.supabase_auth_id is not null then u.supabase_auth_id
                                      when not exists (select 1 from civicpulse_demo.users mapped
@@ -92,4 +92,5 @@ def require(user, *roles):
 
 
 def profile(user):
-    return {key: user[key] for key in ("id", "name", "role", "login_id", "department_id", "ward_id", "is_demo")}
+    public = {key: user[key] for key in ("id", "name", "role", "login_id", "department_id", "ward_id", "is_demo")}
+    return public | ({"phone": user.get("phone")} if user["role"] == "citizen" else {})

@@ -7,7 +7,7 @@ from app.core.db import engine, one, sql
 from app.core.security import COOKIE, check_password, create_session, password_hash, profile, require, uses_supabase_only
 from app.core.rate_limit import limit
 from app.services.supabase_auth import DEMO_ADMIN_EMAIL, authenticate_supabase, mapped_user
-from .schemas import Login, Register, User
+from .schemas import Login, Register, User, mobile_number
 
 
 router = APIRouter()
@@ -21,21 +21,22 @@ def register(payload: Register, response: Response):
     if payload.login_id.lower() == DEMO_ADMIN_EMAIL:
         raise HTTPException(409, "That login ID is reserved for the administrator portal.")
     hashed = password_hash(payload.password)
+    phone = mobile_number(payload.phone) if payload.phone else None
     try:
         with engine().begin() as db:
-            row = one(db, """insert into civicpulse_demo.users(role,name,login_id,password_hash)
-                      values ('citizen',:name,:login,:hash)
-                      returning id,name,role,login_id,department_id,ward_id,is_demo""",
-                      name=name, login=payload.login_id.lower(), hash=hashed)
+            row = one(db, """insert into civicpulse_demo.users(role,name,login_id,password_hash,phone)
+                      values ('citizen',:name,:login,:hash,:phone)
+                      returning id,name,role,login_id,department_id,ward_id,is_demo,phone""",
+                      name=name, login=payload.login_id.lower(), hash=hashed, phone=phone)
     except IntegrityError:
-        raise HTTPException(409, "That login ID is already in use.") from None
+        raise HTTPException(409, "That login ID or mobile number is already in use.") from None
     create_session(row["id"], response)
     return profile(row)
 
 
 def login_account(identifier):
     with engine().connect() as db:
-        return one(db, """select id,name,role,login_id,department_id,ward_id,is_demo,password_hash,supabase_auth_id
+        return one(db, """select id,name,role,login_id,department_id,ward_id,is_demo,phone,password_hash,supabase_auth_id
                            from civicpulse_demo.users where login_id=:login and active""",
                    login=identifier)
 
