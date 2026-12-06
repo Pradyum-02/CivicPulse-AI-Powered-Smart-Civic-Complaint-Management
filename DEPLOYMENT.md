@@ -1,108 +1,39 @@
-# CivicPulse Deployment
+# CivicPulse production deployment
 
-## Architecture
+CivicPulse uses the existing `civicpulse-smart-civic` and `civicpulse-smart-api` Vercel projects under `pradyum`. The frontend rewrites `/api/*` to the backend so browsers use the frontend's HTTPS origin for session cookies and private media requests.
 
-- Frontend: Vite/React on Vercel.
-- Backend: FastAPI on a compatible Linux Python host (Render or Railway).
-- Database/auth/storage: existing Supabase project (`xwpxdawskbnmqpryzaoe.supabase.co`).
-- AI: local ONNX/OpenCV inference. Do not run the backend on Vercel serverless functions.
+| Project | Repository directory | Production domain |
+| --- | --- | --- |
+| `civicpulse-smart-civic` | `frontend` | `civicpulse-smart-civic.vercel.app` |
+| `civicpulse-smart-api` | `backend` | `civicpulse-smart-api.vercel.app` |
 
-The backend keeps runtime state and an assignment queue, so it requires a continuously running web service with enough memory for the ONNX model. A free tier may sleep, start slowly, or lack enough memory. A minimum of 1 GB RAM is the practical starting point; verify actual model startup before production use.
+Run local CLI deployments from the repository root with the selected project. This uploads local source when the Git integration cannot clone the repository.
 
-## Supabase
-
-Preserve:
-
-- Schema: `civicpulse_demo`
-- Storage bucket: `complaint-images`
-- Existing migrations, RLS policies, auth accounts, and complaint data
-
-Do not change the public schema or recreate the project.
-
-## Frontend
-
-In the Vercel project:
-
-1. Set **Root Directory** to `frontend`.
-2. Set **Framework Preset** to Vite.
-3. Set `VITE_API_URL` to the deployed HTTPS backend URL, without a trailing slash.
-4. Deploy.
-
-Build commands:
-
-```bash
-npm install
-npm run build
+```sh
+vercel deploy --prod --skip-domain --scope pradyum --project civicpulse-smart-api
+vercel deploy --prod --scope pradyum --project civicpulse-smart-civic
 ```
 
-The frontend output is `dist/`. `vercel.json` forwards direct application routes back to `index.html`.
+Check the backend deployment's health before promoting it to the production domain. The backend uses Python 3.12 with Fluid Compute. Set `VERCEL_SUPPORT_LARGE_FUNCTIONS=1` to enable the supported Large Functions path. During the build, `backend/setup_model.py` downloads the pinned quantized CLIP model and tokenizer and verifies both SHA-256 digests. The function loads the packaged model at startup. Its writable runtime directory is `/tmp/civicpulse`.
 
-## Backend
-
-Use Python 3.11 and run from the repository root:
-
-```bash
-python -m pip install -r backend/requirements.txt
-cd backend
-python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT
-```
-
-For hosts that do not provide `$PORT`, use `--port 8000`.
-
-Set the backend variables below through the hosting provider's encrypted environment settings.
+Set these backend variables in the Vercel production environment. Use the existing Supabase project and a restricted PostgreSQL runtime account through Supavisor's transaction pooler. Store `DATABASE_URL`, `SUPABASE_SECRET_KEY` and `JWT_SECRET` as sensitive variables.
 
 ```dotenv
 APP_ENV=production
 RUN_MODE=hosted
-BROWSER_ORIGIN=https://your-vercel-app.vercel.app
-DATABASE_URL=postgresql://USER:PASSWORD@HOST:PORT/postgres?sslmode=require
+GUEST_DEMO_MODE=false
+BROWSER_ORIGIN=https://civicpulse-smart-civic.vercel.app
 DATABASE_SCHEMA=civicpulse_demo
 SUPABASE_URL=https://xwpxdawskbnmqpryzaoe.supabase.co
-SUPABASE_PUBLISHABLE_KEY=placeholder-public-key
-SUPABASE_SECRET_KEY=placeholder-secret-key
 SUPABASE_STORAGE_BUCKET=complaint-images
 STORAGE_PREFIX=civicpulse-demo/
-JWT_SECRET=generate-a-random-value-with-at-least-32-characters
-GUEST_DEMO_MODE=false
-HOSTED_WARDLESS_WORKER_IDS=[]
+RUNTIME_DIR=/tmp/civicpulse
+TMPDIR=/tmp
+VERCEL_SUPPORT_LARGE_FUNCTIONS=1
 ```
 
-`SUPABARE_URL` is intentionally not used by the application. Use `SUPABASE_URL` only.
+The backend also requires `SUPABASE_PUBLISHABLE_KEY` and `ASSIGNMENT_CRON_TOKEN_SHA256`. Set the frontend's `VITE_API_URL` to `/` or leave it unset so all browser API requests use the relative `/api` path. Production rejects demo accounts. Use verified Supabase identities mapped to active production staff profiles.
 
-Set `CIVICPULSE_ENV_FILE` only if the hosting provider cannot supply normal environment variables. It may point to an external private configuration file.
+Complaint creation still routes and assigns work immediately when a worker is available. Supabase Cron calls the same retry logic every five minutes. Use `supabase/production_assignment_cron.sql` in the hosted SQL editor to create the Vault credential and schedule the job. Copy only the returned SHA-256 verifier to Vercel as `ASSIGNMENT_CRON_TOKEN_SHA256`, then deploy the backend. The cleartext token stays in Vault.
 
-Production startup requires:
-
-- HTTPS backend and HTTPS frontend URLs.
-- `BROWSER_ORIGIN` exactly matching the deployed Vercel origin.
-- `APP_ENV=production` for Secure cookies and cross-site `SameSite=None`.
-- A session `JWT_SECRET` that is random and at least 32 characters.
-- No demo mode or weak demo credentials enabled publicly.
-
-## CORS and Authentication
-
-The backend allows the exact origin in `BROWSER_ORIGIN` and accepts the `X-CivicPulse-Actor` header. The frontend sends API requests with credentials. Session cookies are HTTP-only, Secure, and `SameSite=None` in production.
-
-Do not add wildcard CORS origins while credentials are enabled.
-
-## Model and Files
-
-The backend initializes the existing local CLIP model once during lifespan startup and caches it in memory. AI model assets must be present under the runtime model path or included in the deployment setup. Ensure the host supports the ONNX Runtime and OpenCV dependencies. Temporary uploads must remain writable under `.runtime` or the platform volume.
-
-## Health and Verification
-
-After deployment:
-
-```text
-GET https://your-backend/api/health
-```
-
-Then set `VITE_API_URL` in Vercel and redeploy the frontend.
-
-## Updating
-
-Push changes to the connected branch. Vercel rebuilds the frontend; redeploy or let the backend host rebuild the FastAPI service. Existing Supabase migrations must be reviewed and applied separately; deployment does not reset Supabase data.
-
-## Blockers
-
-No credentials or private keys should be stored in this repository. Before public deployment, rotate any weak demo passwords, restrict demo accounts, and verify that the Supabase complaint-images bucket remains private.
+Production verification includes `/api/health` on the backend and frontend domains. A healthy production response confirms PostgreSQL, PostGIS, the private Supabase bucket, and the initialized CLIP classifier. Verify complaint submission and resolution through the frontend so the check includes the rewrite, HTTPS cookies, and signed image access.

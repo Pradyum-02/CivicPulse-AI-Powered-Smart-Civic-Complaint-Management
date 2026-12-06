@@ -39,7 +39,7 @@ def create_session(user_id, response: Response, lifetime=SESSION_SECONDS, *, sup
         claims["supabase_sub"] = str(supabase_identity)
     token = jwt.encode(claims, cfg.jwt_secret.get_secret_value(), algorithm="HS256")
     response.set_cookie(COOKIE, token, max_age=lifetime, httponly=True,
-                        samesite="none" if cfg.app_env == "production" else "strict",
+                        samesite="lax" if cfg.vercel else "none" if cfg.app_env == "production" else "strict",
                         secure=cfg.app_env == "production", path="/")
     response.headers["Cache-Control"] = "no-store"
 
@@ -69,12 +69,11 @@ def actor(request: Request):
                          from civicpulse_demo.sessions s join civicpulse_demo.users u on u.id=s.user_id
                          where u.id=:user and s.id=:session and s.expires_at>now() and u.active""",
                   user=user_id, session=session_id)
-    if not row:
+    if not row or (row["is_demo"] and cfg.app_env != "development"):
         raise HTTPException(401, "Please sign in.")
     verified_subject = claims.get("supabase_sub")
     if verified_subject is not None:
-        demo_disabled = row["is_demo"] and cfg.app_env != "development"
-        if cfg.run_mode != "hosted" or verified_subject != str(row["bound_supabase_id"]) or demo_disabled:
+        if cfg.run_mode != "hosted" or verified_subject != str(row["bound_supabase_id"]):
             raise HTTPException(401, "Please sign in again.")
     elif uses_supabase_only(row):
         raise HTTPException(401, "Sign in with your Supabase email.")

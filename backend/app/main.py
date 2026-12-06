@@ -1,4 +1,6 @@
 import asyncio
+import hashlib
+import hmac
 import logging
 from contextlib import asynccontextmanager, suppress
 
@@ -14,6 +16,7 @@ from app.core.config import settings
 from app.core.db import engine, one
 from app.core.rate_limit import RateLimiter
 from app.services.reports import retry_assignments
+from app.services.storage import remote
 
 log = logging.getLogger("civicpulse")
 
@@ -45,17 +48,18 @@ async def lifespan(app):
     except SQLAlchemyError:
         raise RuntimeError("PostgreSQL connection failed. Check DATABASE_URL and SSL settings.") from None
     try:
-        app.state.classifier = Classifier(cfg.runtime_dir / "model")
+        app.state.classifier = await asyncio.to_thread(Classifier, cfg.model_dir)
     except Exception:
-        log.warning("Local classifier initialization failed. Photograph verification is unavailable.")
+        log.exception("CLIP classifier initialization failed.")
         app.state.classifier = Classifier(cfg.runtime_dir / "unavailable")
-    queue = asyncio.create_task(process_assignment_queue())
+    queue = None if cfg.vercel else asyncio.create_task(process_assignment_queue())
     try:
         yield
     finally:
-        queue.cancel()
-        with suppress(asyncio.CancelledError):
-            await queue
+        if queue:
+            queue.cancel()
+            with suppress(asyncio.CancelledError):
+                await queue
 
 
 async def process_assignment_queue():
@@ -114,10 +118,25 @@ def health(request: Request):
     except (SQLAlchemyError, RuntimeError):
         raise HTTPException(503, "CivicPulse's database is unavailable.") from None
     cfg = settings()
+    if cfg.app_env == "production":
+        if not request.app.state.classifier.model:
+            raise HTTPException(503, "The CLIP classifier is unavailable.")
+        if cfg.run_mode == "hosted":
+            bucket = remote("GET", f"bucket/{cfg.supabase_storage_bucket}").json()
+            if bucket.get("public") is not False:
+                raise HTTPException(503, "The evidence storage bucket must be private.")
     return {"status": "ok", "database": "postgresql", "postgis": True, "mode": cfg.run_mode,
             "storage": "supabase" if cfg.run_mode == "hosted" else "local",
             "classifier": "clip" if request.app.state.classifier.model else "unavailable"}
 
+
+@app.post("/api/internal/retry-assignments", status_code=204, include_in_schema=False)
+def retry_assignment_queue(request: Request):
+    token = request.headers.get("Authorization", "").removeprefix("Bearer ")
+    expected = settings().assignment_cron_token_sha256
+    if not expected or not hmac.compare_digest(hashlib.sha256(token.encode()).hexdigest(), expected):
+        raise HTTPException(401, "Scheduler authentication is required.")
+    retry_assignments()
 
 
 for router in (auth.router, reports.router, guest.router, admin.router, waste.router):

@@ -24,7 +24,7 @@ python -m pip install -r .\backend\requirements.txt
 Push-Location .\frontend
 npm install
 Pop-Location
-python .\scripts\setup_model.py
+python .\backend\setup_model.py
 ```
 
 Alternatively, the existing setup script performs the dependency installation,
@@ -146,4 +146,4 @@ Use the URLs printed by `start.ps1` if it selected different ports.
   are configured. The backend terminal and `.runtime\backend.err.log` contain
   startup errors.
 - **Classifier/model unavailable:** From the project root run
-  `python .\scripts\setup_model.py` again.
+  `python .\backend\setup_model.py` again.

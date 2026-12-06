@@ -55,6 +55,8 @@ def login(payload: Login, response: Response, request: Request):
     limit(request, "login", 30, 60)
     identifier = payload.login_id.strip().lower()
     row = login_account(identifier)
+    if row and row["is_demo"] and settings().app_env != "development":
+        raise HTTPException(401, "Invalid email, login ID or password.")
     if not uses_supabase_only(row) and check_password(row["password_hash"] if row else None, payload.password):
         create_session(row["id"], response)
         return profile(row)
@@ -94,7 +96,8 @@ def me(user: User):
 def logout(response: Response, user: User):
     with engine().begin() as db:
         sql(db, "delete from civicpulse_demo.sessions where id=:id", id=user["session_id"])
-    response.delete_cookie(COOKIE, path="/", samesite="strict", httponly=True,
-                           secure=settings().app_env == "production")
+    cfg = settings()
+    response.delete_cookie(COOKIE, path="/", samesite="lax" if cfg.vercel else "strict",
+                           httponly=True, secure=cfg.app_env == "production")
 
 

@@ -1,3 +1,5 @@
+import { preparePhotoUpload } from './uploads';
+
 export const sessionChangedEvent = 'civicpulse:session-changed';
 const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
@@ -10,7 +12,7 @@ export async function api(path, options = {}) {
   const json = body !== undefined && !(body instanceof FormData);
   const response = await fetch(apiUrl(path), {
     ...config,
-    body: json ? JSON.stringify(body) : body,
+    body: json ? JSON.stringify(body) : await preparePhotoUpload(body),
     headers: {
       ...headers,
       ...(json ? { 'Content-Type': 'application/json' } : {}),

@@ -12,7 +12,7 @@ try {
     Get-Command node.exe, npm.cmd | Out-Null
     $Venv = Join-Path $Root '.venv/Scripts/python.exe'
     if (-not (Test-Path -LiteralPath $Venv)) { Invoke-Checked $Python @('-m', 'venv', '.venv') }
-    Invoke-Checked $Venv @('-m', 'pip', 'install', '-r', 'backend/requirements.txt')
+    Invoke-Checked $Venv @('-m', 'pip', 'install', '-r', 'backend/requirements-dev.txt')
     Push-Location (Join-Path $Root 'frontend')
     try { Invoke-Checked 'npm.cmd' @('ci', '--no-fund', '--no-audit') }
     finally { Pop-Location }
@@ -23,7 +23,7 @@ try {
         $Config = [IO.File]::ReadAllText((Join-Path $Root 'backend/.env')).Replace('JWT_SECRET=', "JWT_SECRET=$Key")
         [IO.File]::WriteAllText((Join-Path $Root 'backend/.env'), $Config)
     }
-    if (-not $SkipModel) { Invoke-Checked $Venv @('scripts/setup_model.py') }
+    if (-not $SkipModel) { Invoke-Checked $Venv @('backend/setup_model.py') }
     if ($Local) { Invoke-Checked $Venv @('scripts/local_postgres.py', 'setup') }
     Write-Host 'CivicPulse dependencies are ready.'
 } finally { Pop-Location }

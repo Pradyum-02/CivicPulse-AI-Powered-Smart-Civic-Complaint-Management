@@ -5,6 +5,8 @@
 
 # Local runtime, database, and uploaded data
 .runtime/
+.vercel/
+backend/app/model_assets/
 **/postgres-data/
 **/pgdata/
 **/local-storage/

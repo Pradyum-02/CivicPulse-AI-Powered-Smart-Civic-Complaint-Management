@@ -1,0 +1,14 @@
+.env
+**/.env
+**/.env.*
+.runtime/
+.venv/
+**/node_modules/
+**/dist/
+**/__pycache__/
+**/.pytest_cache/
+**/.vercel/
+backend/app/model_assets/
+frontend/test-results/
+frontend/playwright-report/
+supabase/.temp/

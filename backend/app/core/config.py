@@ -7,11 +7,12 @@ from uuid import UUID
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-ROOT = Path(__file__).resolve().parents[3]
+BACKEND = Path(__file__).resolve().parents[2]
+ROOT = BACKEND.parent
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=ROOT / "backend/.env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=BACKEND / ".env", extra="ignore")
 
     app_env: Literal["development", "production"] = "development"
     run_mode: Literal["hosted", "local"] = "hosted"
@@ -29,6 +30,12 @@ class Settings(BaseSettings):
     hosted_wardless_worker_ids: tuple[UUID, ...] = ()
     browser_origin: str = "http://localhost:5173"
     runtime_dir: Path = ROOT / ".runtime"
+    vercel: bool = False
+    assignment_cron_token_sha256: str = ""
+
+    @property
+    def model_dir(self) -> Path:
+        return BACKEND / "app/model_assets" if self.vercel else self.runtime_dir / "model"
 
     @property
     def guest_is_demo(self) -> bool:
@@ -55,6 +62,10 @@ class Settings(BaseSettings):
                 missing.append("SUPABASE_PUBLISHABLE_KEY")
         if self.run_mode == "local" and self.app_env != "development":
             missing.append("APP_ENV=development for RUN_MODE=local")
+        if self.vercel and (self.app_env != "production" or self.run_mode != "hosted"):
+            missing.append("APP_ENV=production and RUN_MODE=hosted for Vercel")
+        if self.vercel and not self.runtime_dir.is_relative_to("/tmp"):
+            missing.append("RUNTIME_DIR under /tmp for Vercel")
         if missing:
             raise RuntimeError("Configure " + ", ".join(missing) + " in backend/.env")
         if self.guest_is_demo and self.app_env != "development":
@@ -63,4 +74,4 @@ class Settings(BaseSettings):
 
 @lru_cache
 def settings():
-    return Settings(_env_file=os.environ.get("CIVICPULSE_ENV_FILE", ROOT / "backend/.env"))
+    return Settings(_env_file=os.environ.get("CIVICPULSE_ENV_FILE", BACKEND / ".env"))
