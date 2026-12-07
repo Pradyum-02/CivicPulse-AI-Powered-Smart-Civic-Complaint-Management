@@ -3,6 +3,7 @@ import { Activity, AlertTriangle, ArrowRight, Bell, Building2, CalendarDays, Cha
   ChevronLeft, ChevronRight, ClipboardList, Clock3, CloudUpload, Filter, History, List, MapPin, Play, Plus, RefreshCw, Search, Ticket, UserRound, Wrench } from 'lucide-react';
 import { Empty, Loading, MapView, Status } from '../components';
 import { PageHero, Priority, ReportLocation, ReportThumbnail, SectionLink, SummaryStat } from '../components/CivicUI';
+import { ComplaintListSkeleton } from '../components/Loading';
 import { date, readable, statuses } from '../services/api';
 
 const terminal = ['resolved', 'cancelled', 'rejected'];
@@ -20,7 +21,7 @@ function TaskAction({ item, onStart, openReport, busy }) {
 }
 
 export function ReportRows({ items, openReport, worker = false, admin = false, loading, onStart, busy, selection, onToggle }) {
-  if (loading) return <Loading />;
+  if (loading) return <ComplaintListSkeleton table={worker || admin} worker={worker} admin={admin} selection={selection} />;
   if (!items.length) return <Empty title="No complaints found" message="Complaints that match this view will appear here." />;
   return <>
     {(worker || admin) && <div className="data-table-wrap">
@@ -134,7 +135,7 @@ export function TaskBoard({ items, openReport, loading, onStart, busy, mode = 'o
     });
   }
   return <section className="task-board">
-    <div className="section-head board-heading"><h2>{mode === 'history' ? 'Task History' : mode === 'proof' ? 'Upload Proof' : 'Assigned Tasks'} ({filtered.length})</h2>
+    <div className="section-head board-heading"><h2>{mode === 'history' ? 'Task History' : mode === 'proof' ? 'Upload Proof' : 'Assigned Tasks'}{!loading && ` (${filtered.length})`}</h2>
       <div className="board-controls">
         <div className="segmented" aria-label="Task view"><button type="button" aria-label="List view" aria-pressed={view === 'list'} onClick={() => setView('list')}><List size={17} /></button>
           <button type="button" aria-label="Map view" aria-pressed={view === 'map'} onClick={() => setView('map')}><MapPin size={17} /></button></div>
@@ -170,9 +171,9 @@ export function WorkerDashboard({ department, items, openReport, loading, onStar
   const count = (status) => items.filter((item) => item.status === status).length;
   return <>
     <PageHero title="Worker Dashboard" subtitle={department || 'Worker Workspace'} Icon={Wrench} />
-    <div className="summary-grid three"><SummaryStat label="Assigned" value={items.filter(canStart).length} />
-      <SummaryStat label="In Progress" value={count('in_progress')} Icon={RefreshCw} tone="cream" />
-      <SummaryStat label="Completed" value={count('resolved')} Icon={CheckCircle2} /></div>
+    <div className="summary-grid three" aria-busy={loading}><SummaryStat label="Assigned" value={items.filter(canStart).length} loading={loading} />
+      <SummaryStat label="In Progress" value={count('in_progress')} Icon={RefreshCw} tone="cream" loading={loading} />
+      <SummaryStat label="Completed" value={count('resolved')} Icon={CheckCircle2} loading={loading} /></div>
     <TaskBoard items={items} openReport={openReport} loading={loading} onStart={onStart} busy={busy} />
   </>;
 }
@@ -184,11 +185,11 @@ export function CitizenDashboard({ user, items, openReport, navigate, loading })
   const greeting = hour < 12 ? 'Good Morning' : hour < 18 ? 'Good Afternoon' : 'Good Evening';
   return <>
     <PageHero title={greeting + ', ' + user.name.split(' ')[0] + '!'} subtitle="Citizen Dashboard" Icon={UserRound} />
-    <div className="summary-grid three"><SummaryStat label="Total Reports" value={items.length} />
-      <SummaryStat label="Active" value={items.filter((item) => !terminal.includes(item.status)).length} Icon={RefreshCw} tone="cream" />
-      <SummaryStat label="Resolved" value={items.filter((item) => item.status === 'resolved').length} Icon={CheckCircle2} /></div>
+    <div className="summary-grid three" aria-busy={loading}><SummaryStat label="Total Reports" value={items.length} loading={loading} />
+      <SummaryStat label="Active" value={items.filter((item) => !terminal.includes(item.status)).length} Icon={RefreshCw} tone="cream" loading={loading} />
+      <SummaryStat label="Resolved" value={items.filter((item) => item.status === 'resolved').length} Icon={CheckCircle2} loading={loading} /></div>
     <button className="button primary new-report-button" type="button" onClick={() => navigate('create')}><Plus size={24} /> Report a New Issue</button>
-    <section className="citizen-recent"><div className="section-head board-heading"><h2>My Recent Complaints ({recent.length})</h2>
+    <section className="citizen-recent"><div className="section-head board-heading"><h2>My Recent Complaints{!loading && ` (${recent.length})`}</h2>
       <select aria-label="Sort complaints" value={sort} onChange={(event) => setSort(event.target.value)}>
         <option value="latest">Sort: Latest</option><option value="due">Sort: Due Soon</option>
       </select></div>
@@ -242,10 +243,10 @@ export function ActivityList({ items, openReport }) {
 export function AdminDashboard({ items, metrics, openReport, navigate, loading, department }) {
   return <>
     <PageHero title="City Operations Overview" subtitle={department ? department + ' — Administrator' : 'City Operations — Administrator'} Icon={Building2} />
-    <div className="summary-grid four"><SummaryStat label="Total Complaints" value={metrics?.total} />
-      <SummaryStat label="In Progress" value={metrics?.statuses.in_progress} Icon={RefreshCw} tone="cream" />
-      <SummaryStat label="Completed" value={metrics?.statuses.resolved} Icon={CheckCircle2} />
-      <SummaryStat label="Overdue" value={metrics?.overdue} Icon={AlertTriangle} tone="rose" /></div>
+    <div className="summary-grid four" aria-busy={loading}><SummaryStat label="Total Complaints" value={metrics?.total} loading={loading} />
+      <SummaryStat label="In Progress" value={metrics?.statuses.in_progress} Icon={RefreshCw} tone="cream" loading={loading} />
+      <SummaryStat label="Completed" value={metrics?.statuses.resolved} Icon={CheckCircle2} loading={loading} />
+      <SummaryStat label="Overdue" value={metrics?.overdue} Icon={AlertTriangle} tone="rose" loading={loading} /></div>
     <div className="admin-charts"><ComplaintTrend items={items} />
       <section className="card form-card recent-activity"><div className="section-head"><h2><Clock3 size={21} /> Recent Activity</h2>
         <SectionLink onClick={() => navigate('reports')}>View All</SectionLink></div><ActivityList items={items} openReport={openReport} /></section>
@@ -289,8 +290,9 @@ export function WorkspaceTools({ search, onSearch, user, openAccount, items, ope
     <div className="workspace-alerts">
       <button type="button" className="icon-button top-bell" aria-label="Recent activity" aria-expanded={notifications}
         onClick={() => setNotifications(!notifications)}><Bell size={20} />{items.length > 0 && <i />}</button>
-      {notifications && <section className="card activity-dropdown"><h2>Recent Activity</h2>
-        <ActivityList items={items} openReport={(id) => { setNotifications(false); openReport(id); }} /></section>}
+      <section className="card activity-dropdown motion-dropdown" data-open={notifications} inert={!notifications}>
+        <h2>Recent Activity</h2>
+        <ActivityList items={items} openReport={(id) => { setNotifications(false); openReport(id); }} /></section>
     </div>
     <button className="workspace-profile" type="button" onClick={openAccount}>
       <span className="avatar">{user.name[0].toUpperCase()}</span><span>{user.name}</span><ChevronRight size={15} />

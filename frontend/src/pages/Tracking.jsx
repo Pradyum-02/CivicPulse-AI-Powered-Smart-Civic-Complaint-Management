@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Building2, CalendarDays, FileText, ImageOff, LockKeyhole, Search, Ticket, X } from 'lucide-react';
-import { Notice, Status } from '../components';
+import { EvidencePhoto, Notice, Status } from '../components';
 import { PageHero, ProgressTimeline, ReportThumbnail } from '../components/CivicUI';
 import { api, date, post, statuses } from '../services/api';
 
@@ -80,9 +80,8 @@ export default function Tracking({ compact = false, initialCode = '' }) {
         <button type="button" className="button secondary" disabled={busy} onClick={() => respond('photos')}>View photos</button>
         {evidence && <div className="split photos">{['before', 'after'].filter((kind) => evidence[kind]).map((kind) =>
           <div key={kind}><h3>{kind === 'before' ? 'Before' : 'After'}</h3>
-            <a className="photo-link" href={evidence[kind]} target="_blank" rel="noreferrer">
-              <img src={evidence[kind]} referrerPolicy="no-referrer" alt={kind === 'before' ? 'Original complaint photo' : 'Resolution photo'} />
-            </a></div>)}</div>}
+            <EvidencePhoto key={evidence[kind]} src={evidence[kind]}
+              label={kind === 'before' ? 'Original complaint photo' : 'Resolution photo'} /></div>)}</div>}
         {reviewing && evidence?.after && <><label>Reason if reopening (optional)<textarea value={note} onChange={(event) => setNote(event.target.value)}
           maxLength={1000} rows={2} /></label>
           <div className="public-actions"><button type="button" className="button primary" disabled={busy}

@@ -1,10 +1,9 @@
 import { ArrowRight, Camera, CheckCircle2, ClipboardCheck, ClipboardList, Home as HomeIcon, MapPin, Navigation, Plus, RefreshCw, Smartphone, UserRound, Users, Wrench } from 'lucide-react';
 import { Brand } from '../components';
-import { MobileNav, Park, SummaryStat } from '../components/CivicUI';
+import { MobileNav, Park } from '../components/CivicUI';
 import { portalPath } from '../utils/portal';
 
-export function PublicLayout({ user, children }) {
-  const path = window.location.pathname;
+export function PublicLayout({ user, path, motion, children }) {
   const account = user ? portalPath[user.role] : '/login';
   return <div className="public-layout">
     <header className="public-header"><div className="public-shell">
@@ -20,11 +19,11 @@ export function PublicLayout({ user, children }) {
         : <><a className="button secondary" href="/login"><UserRound size={16} /> Log In</a>
           <a className="button primary" href="/register">Sign Up</a></>}</div>
     </div></header>
-    <main>{children}</main>
+    <main key={path} className="route-view" data-motion={motion} tabIndex={-1}>{children}</main>
     <footer className="public-footer"><div className="public-shell">
       <span>CivicPulse</span><a href="/admin/login">Administrator sign in</a>
     </div></footer>
-    <MobileNav current={path} links={[
+    <MobileNav current={path === '/register' || path === '/admin/login' ? account : path} links={[
       { href: '/', name: 'Home', Icon: HomeIcon }, { href: '/report', name: 'Report', Icon: Plus },
       { href: '/track', name: 'Track', Icon: MapPin }, { href: account, name: 'Account', Icon: UserRound },
     ]} />

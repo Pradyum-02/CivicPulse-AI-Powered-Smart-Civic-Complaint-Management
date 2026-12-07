@@ -5,6 +5,7 @@ import { Coordinates, Notice } from '../components';
 
 export default function ReportForm({ catalog, onCreated, user, guest = false }) {
   const input = useRef(null);
+  const pending = useRef(false);
   const [description, setDescription] = useState('');
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState('');
@@ -25,6 +26,8 @@ export default function ReportForm({ catalog, onCreated, user, guest = false }) 
     return () => URL.revokeObjectURL(url);
   }, [file]);
   async function analyze() {
+    if (pending.current || !file) return;
+    pending.current = true;
     setError(''); setSuggestion(''); setBusy('analysis');
     try {
       const body = new FormData();
@@ -35,11 +38,13 @@ export default function ReportForm({ catalog, onCreated, user, guest = false }) 
         setCategory(result.predicted_label);
       }
     } catch (err) { setError(err.message); }
-    finally { setBusy(''); }
+    finally { pending.current = false; setBusy(''); }
   }
   async function submit(event) {
     event.preventDefault();
+    if (pending.current) return;
     if (!point || !file) { setError('Choose a location and upload an issue photo.'); return; }
+    pending.current = true;
     setError(''); setSuggestion(''); setBusy('submit');
     const data = new FormData(event.currentTarget);
     data.set('latitude', point.lat);
@@ -47,7 +52,7 @@ export default function ReportForm({ catalog, onCreated, user, guest = false }) 
     data.set('photo', file);
     try { onCreated(await post(guest ? '/guest/reports' : '/reports', data, { actor: user?.id })); }
     catch (err) { setError(err.message); setSuggestion(err.suggestedCategory || ''); }
-    finally { setBusy(''); }
+    finally { pending.current = false; setBusy(''); }
   }
   function selectFile(value) {
     setFile(value); setAnalysis(null); setError(''); setSuggestion('');
@@ -89,8 +94,9 @@ export default function ReportForm({ catalog, onCreated, user, guest = false }) 
             onChange={(event) => selectFile(event.target.files[0] ?? null)} />
         </label>
       </div>
-      {file && <button className="button secondary small" type="button" disabled={!!busy} onClick={analyze}>
-        <Sparkles size={16} /> {busy === 'analysis' ? 'Analyzing…' : 'Suggest a category'}
+      {file && <button className="button secondary small" type="button" disabled={!!busy}
+        aria-busy={busy === 'analysis'} onClick={analyze}>
+        <Sparkles size={16} /> {busy === 'analysis' ? 'Validating photograph…' : 'Suggest a category'}
       </button>}
       {analysis && <div className="analysis-note" role="status"><Sparkles size={17} /><span>
         {analysis.decision === 'accepted' && categoryName(analysis.predicted_label)
@@ -98,7 +104,10 @@ export default function ReportForm({ catalog, onCreated, user, guest = false }) 
       </span></div>}
     </section>
     <Notice>{error}</Notice>
-    <button className="button primary submit-report" disabled={!!busy}><Send size={19} />
-      {busy === 'submit' ? 'Submitting…' : guest ? 'Submit Report' : 'Submit complaint'}</button>
+    <button className="button primary submit-report" disabled={!!busy} aria-busy={busy === 'submit'}><Send size={19} />
+      {busy === 'submit' ? 'Submitting complaint…' : guest ? 'Submit Report' : 'Submit complaint'}</button>
+    <span className="motion-sr-only" role="status">
+      {busy === 'analysis' ? 'Validating photograph…' : busy === 'submit' ? 'Submitting complaint…' : ''}
+    </span>
   </form>;
 }

@@ -5,6 +5,7 @@ import { Building2, ChartNoAxesCombined, CircleHelp, ClipboardCheck, ClipboardLi
 import { api, post, statuses } from '../services/api';
 import { Brand, Notice } from '../components';
 import { MobileNav, Park } from '../components/CivicUI';
+import { ProfileSkeleton } from '../components/Loading';
 import Tracking from '../pages/Tracking';
 import { Management, WasteGuide, WasteRound } from '../pages/Management';
 import ReportDetail from '../pages/ReportDetail';
@@ -32,13 +33,9 @@ const mobile = {
   worker: [{ id: 'overview', name: 'Tasks', Icon: ClipboardList }, { id: 'map', name: 'Map', Icon: MapPin },
     { id: 'history', name: 'History', Icon: History }, { id: 'account', name: 'Account', Icon: UserRound }],
 };
-function route() { return window.location.hash.slice(1) || 'overview'; }
-
-
 const noCatalog = { categories: [], departments: [], wards: [] };
 
-export default function Portal({ user, onExit }) {
-  const [page, setPage] = useState(route);
+export default function Portal({ user, onExit, page, motion, onNavigate }) {
   const [menu, setMenu] = useState(false);
   const [catalog, setCatalog] = useState(noCatalog);
   const [reports, setReports] = useState([]);
@@ -53,7 +50,6 @@ export default function Portal({ user, onExit }) {
   const [filter, setFilter] = useState({ q: '', status: '', department: '', worker: '' });
   const [queuePage, setQueuePage] = useState(1);
   const [adminQueue, setAdminQueue] = useState(null);
-  const [queueError, setQueueError] = useState('');
   const adminMode = user.role === 'admin';
   const canCollectWaste = catalog.departments.some((department) => department.id === user.department_id
     && department.code === 'waste' && department.active);
@@ -61,13 +57,31 @@ export default function Portal({ user, onExit }) {
   const reportId = page.startsWith('report/') ? page.split('/')[1] : '';
   const active = reportId ? 'reports' : workspaceSections.includes(page) ? page : 'overview';
   const queueTab = ['reports', 'orders', 'review'].includes(active);
+  const queueKey = JSON.stringify([active, queuePage, filter]);
   const department = catalog.departments.find((item) => item.id === user.department_id)?.name;
+  const nav = mobile[user.role];
+  const getMobilePage = (section) => user.role === 'worker' && ['reports', 'proof', 'exports'].includes(section)
+    ? 'overview' : section;
+  const mobilePage = getMobilePage(active);
   useEffect(() => {
-    const check = () => { setPage(route()); setMenu(false); };
-    window.addEventListener('hashchange', check);
-    return () => window.removeEventListener('hashchange', check);
+    const close = () => { setMenu(false); setNotice(''); };
+    window.addEventListener('popstate', close);
+    return () => window.removeEventListener('popstate', close);
   }, []);
-  const navigate = useCallback((next) => { setNotice(''); window.location.hash = next; setPage(next); setMenu(false); }, []);
+  function navigate(next, hint) {
+    setNotice('');
+    setMenu(false);
+    const fromTab = nav?.findIndex(({ id }) => id === mobilePage);
+    const toTab = nav?.findIndex(({ id }) => id === getMobilePage(next));
+    const tabMotion = fromTab >= 0 && toTab >= 0 && fromTab !== toTab
+      ? (toTab < fromTab ? 'back' : 'forward') : undefined;
+    onNavigate(next, hint ?? tabMotion);
+  }
+  function followSection(event, section) {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    navigate(section);
+  }
   const openReport = (id) => navigate(`report/${id}`);
   const refresh = useCallback(async () => {
     const request = { actor: user.id };
@@ -100,15 +114,18 @@ export default function Portal({ user, onExit }) {
         const loaded = await api(`/admin/reports?${params}`, { signal: controller.signal, actor: user.id });
         const last = Math.max(1, Math.ceil(loaded.total / loaded.page_size));
         if (queuePage > last) setQueuePage(last);
-        else { setAdminQueue(loaded); setQueueError(''); }
+        else setAdminQueue({ key: queueKey, data: loaded });
       } catch (err) {
-        if (err.name !== 'AbortError') setQueueError(err.message);
+        if (err.name !== 'AbortError') {
+          setAdminQueue((previous) => ({ key: queueKey, error: err.message,
+            data: previous?.key === queueKey ? previous.data : null }));
+        }
       }
     }
     const first = window.setTimeout(load, 160);
     const interval = window.setInterval(load, 10000);
     return () => { controller.abort(); window.clearTimeout(first); window.clearInterval(interval); };
-  }, [adminMode, active, queueTab, reportId, queuePage, filter, user.id]);
+  }, [adminMode, active, queueTab, reportId, queuePage, filter, queueKey, user.id]);
   const visibleReports = useMemo(() => reports.filter((item) => {
     const query = filter.q.trim().toLowerCase();
     return (!filter.status || item.status === filter.status) &&
@@ -118,10 +135,11 @@ export default function Portal({ user, onExit }) {
   }), [filter, reports]);
   function changeFilter(name, value) {
     setFilter((previous) => ({ ...previous, [name]: value }));
-    if (adminMode) { setAdminQueue(null); setQueuePage(1); }
+    if (adminMode) setQueuePage(1);
   }
-  function showPage(next) { setAdminQueue(null); setQueuePage(next); }
-  const lastPage = adminQueue ? Math.max(1, Math.ceil(adminQueue.total / adminQueue.page_size)) : 1;
+  const queue = adminQueue?.key === queueKey ? adminQueue.data : null;
+  const queueError = adminQueue?.key === queueKey ? adminQueue.error : '';
+  const lastPage = queue ? Math.max(1, Math.ceil(queue.total / queue.page_size)) : 1;
   const heading = active === 'reports' && user.role === 'citizen' ? 'My Complaints' : sections[active][0];
   async function logout() {
     try { await post('/auth/logout', undefined, { actor: user.id }); onExit(); }
@@ -129,8 +147,8 @@ export default function Portal({ user, onExit }) {
   }
   function createDone(created) {
     openReport(created.id);
-    setNotice(created.linked ? `Linked to an existing complaint. Tracking code ${created.tracking_code}`
-      : `Complaint submitted. Tracking code ${created.tracking_code}`);
+    setNotice({ page: `report/${created.id}`, message: created.linked ? `Linked to an existing complaint. Tracking code ${created.tracking_code}`
+      : `Complaint submitted successfully. Tracking code ${created.tracking_code}` });
     refresh();
   }
 
@@ -162,20 +180,18 @@ export default function Portal({ user, onExit }) {
 
   const workerMode = user.role === 'worker';
   const taskProps = { openReport, loading, onStart: startTask, busy: starting };
-  const nav = mobile[user.role];
-  const mobilePage = workerMode && ['reports', 'proof', 'exports'].includes(active) ? 'overview' : active;
   const count = { reports: adminMode ? metrics?.total : workerMode ? reports.filter((r) => ['assigned', 'reopened', 'in_progress'].includes(r.status)).length : null,
     review: metrics?.legacy_review };
 
   return <div className={`portal portal-${user.role}`}>
-    <aside className={`sidebar ${menu ? 'sidebar-open' : ''}`}>
+    <aside id="workspace-navigation" className={`sidebar ${menu ? 'sidebar-open' : ''}`}>
       <button className="brand-button" onClick={() => navigate('overview')}><Brand /></button>
       <div className="nav-label">{adminMode ? 'Administrator' : roles[user.role] + ' Workspace'}</div>
       <nav aria-label="Workspace">{workspaceSections.map((name) => {
         const [label, Icon] = sections[name];
         const display = name === 'reports' && !adminMode ? workerMode ? 'My Tasks' : 'My complaints' : label;
         return <a key={name} href={`#${name}`} aria-label={name === 'reports' && (adminMode || workerMode) ? 'Complaints' : undefined}
-          onClick={() => navigate(name)} aria-current={active === name ? 'page' : undefined}>
+          onClick={(event) => followSection(event, name)} aria-current={active === name ? 'page' : undefined}>
           <Icon size={18} /><span>{display}</span>{count[name] > 0 && <small className="nav-count">{count[name]}</small>}
         </a>;
       })}</nav>
@@ -187,23 +203,25 @@ export default function Portal({ user, onExit }) {
       <Park className="sidebar-art" />
     </aside>
     <div className="workspace"><header className="topbar">
-      <button className="icon-button mobile-menu" aria-label={menu ? 'Close navigation' : 'Open navigation'} onClick={() => setMenu(!menu)}>
+      <button className="icon-button mobile-menu" aria-label={menu ? 'Close navigation' : 'Open navigation'}
+        aria-expanded={menu} aria-controls="workspace-navigation" onClick={() => setMenu(!menu)}>
         {menu ? <X size={22} /> : <Menu size={22} />}</button>
       <button type="button" className="brand-button workspace-mobile-brand" onClick={() => navigate('overview')}><Brand /></button>
       <nav className="workspace-mobile-links" aria-label="Workspace shortcuts">
-        <a href="#overview" onClick={() => navigate('overview')} aria-current={active === 'overview' ? 'page' : undefined}>Home</a>
+        <a href="#overview" onClick={(event) => followSection(event, 'overview')} aria-current={active === 'overview' ? 'page' : undefined}>Home</a>
         <a href="/#about">About</a><a href="/#help">Help</a>
       </nav>
       <WorkspaceTools search={globalSearch} onSearch={searchWorkspace} user={user} openAccount={() => navigate('account')}
         items={reports} openReport={openReport} />
       <button className="icon-button workspace-logout" aria-label="Sign out" title="Sign out" onClick={logout}><LogOut size={18} /></button>
     </header>
-      <main className="work-content"><Notice>{error}</Notice><Notice good>{notice}</Notice>
+      <main key={page} className="work-content route-view" data-motion={motion} tabIndex={-1}>
+        <Notice>{error}</Notice><Notice good>{notice?.page === page ? notice.message : ''}</Notice>
         {!reportId && active !== 'overview' && !(workerMode && ['reports', 'proof', 'history', 'exports'].includes(active)) &&
           <div className="page-heading"><h1>{heading}</h1>
             {active === 'reports' && user.role === 'citizen' && <button className="button primary" onClick={() => navigate('create')}><Plus size={17} /> Report an issue</button>}
           </div>}
-        {reportId ? <ReportDetail key={reportId} id={reportId} user={user} onBack={() => navigate('reports')} onUpdate={refresh} />
+        {reportId ? <ReportDetail id={reportId} user={user} onBack={() => navigate('reports', 'back')} onUpdate={refresh} />
           : active === 'overview' ? (adminMode ? <AdminDashboard items={reports} metrics={metrics} department={department}
             openReport={openReport} navigate={navigate} loading={loading} /> : workerMode ? <WorkerDashboard items={reports} department={department} {...taskProps} />
             : <CitizenDashboard user={user} items={reports} openReport={openReport} navigate={navigate} loading={loading} />)
@@ -214,7 +232,8 @@ export default function Portal({ user, onExit }) {
           : active === 'map' ? <WorkspaceMap items={reports} openReport={openReport} />
           : active === 'analytics' ? <Analytics items={reports} metrics={metrics} />
           : ['account', 'settings'].includes(active) ? <section className="card form-card"><h2>{user.name}</h2>
-            <p>{user.login_id}</p><p className="muted">{department || roles[user.role]}</p>
+            <p>{user.login_id}</p>{loading && user.department_id ? <ProfileSkeleton />
+              : <p className="muted">{department || roles[user.role]}</p>}
             {user.is_demo && <span className="demo-label">Demo account</span>}
             <button type="button" className="button secondary" onClick={logout}><LogOut size={16} /> Sign out</button>
           </section>
@@ -238,12 +257,12 @@ export default function Portal({ user, onExit }) {
                 <option value="">All workers</option>{workers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></>}
           </div>
           <Notice>{queueError}</Notice>
-          {(!adminMode || adminQueue || !queueError) && <ReportRows items={adminMode ? adminQueue?.items ?? [] : visibleReports}
-            openReport={openReport} loading={adminMode ? !adminQueue : loading} admin={adminMode} />}
-          {adminQueue && adminMode && <nav className="pagination" aria-label="Complaint pages">
-            <span>Page {adminQueue.page} of {lastPage} · {adminQueue.total} complaints</span>
-            <button className="button secondary small" disabled={adminQueue.page <= 1} onClick={() => showPage(adminQueue.page - 1)}>Previous page</button>
-            <button className="button secondary small" disabled={adminQueue.page >= lastPage} onClick={() => showPage(adminQueue.page + 1)}>Next page</button>
+          {(!adminMode || queue || !queueError) && <ReportRows items={adminMode ? queue?.items ?? [] : visibleReports}
+            openReport={openReport} loading={adminMode ? !queue : loading} admin={adminMode} />}
+          {queue && adminMode && <nav className="pagination" aria-label="Complaint pages">
+            <span>Page {queue.page} of {lastPage} · {queue.total} complaints</span>
+            <button className="button secondary small" disabled={queue.page <= 1} onClick={() => setQueuePage(queue.page - 1)}>Previous page</button>
+            <button className="button secondary small" disabled={queue.page >= lastPage} onClick={() => setQueuePage(queue.page + 1)}>Next page</button>
           </nav>}</section>}
       </main>
     </div>

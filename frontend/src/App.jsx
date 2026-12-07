@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, sessionChangedEvent } from './services/api';
-import { Brand, Loading } from './components';
+import { Brand } from './components';
+import { BootScreen } from './components/Loading';
 import Portal from './layouts/Portal';
 import { Home, PublicLayout } from './pages/Home';
 import AuthScreen from './pages/AuthScreen';
 import GuestReport from './pages/GuestReport';
 import Tracking from './pages/Tracking';
 import { portalPath } from './utils/portal';
+import { useNavigation } from './utils/navigation';
 import './public.css';
 
 const authPages = { '/login': 'login', '/register': 'register', '/admin/login': 'admin' };
@@ -14,7 +16,8 @@ const protectedRoles = { '/admin': 'admin', '/worker': 'worker', '/citizen': 'ci
 
 export default function App() {
   const [user, setUser] = useState(undefined);
-  const [path, setPath] = useState(window.location.pathname.replace(/\/$/, '') || '/');
+  const { location: { path, hash, motion }, navigate } = useNavigation();
+  const [boot, setBoot] = useState(true);
   const [receipt, setReceipt] = useState(null);
   const [trackingCode, setTrackingCode] = useState('');
   const sessionRequest = useRef(null);
@@ -33,28 +36,20 @@ export default function App() {
         }
       }
     }
-    const syncPath = () => setPath(window.location.pathname.replace(/\/$/, '') || '/');
     const channel = window.BroadcastChannel ? new window.BroadcastChannel('civicpulse-auth') : null;
     sessionChannel.current = channel;
     channel?.addEventListener('message', refreshSession);
-    window.addEventListener('popstate', syncPath);
     window.addEventListener('focus', refreshSession);
     window.addEventListener(sessionChangedEvent, refreshSession);
     refreshSession();
     return () => {
       sessionRequest.current?.abort();
       channel?.close();
-      window.removeEventListener('popstate', syncPath);
       window.removeEventListener('focus', refreshSession);
       window.removeEventListener(sessionChangedEvent, refreshSession);
     };
   }, []);
 
-  function navigate(destination, fragment = '') {
-    window.history.pushState(null, '', destination + fragment);
-    setPath(destination);
-    window.scrollTo(0, 0);
-  }
   function updateSession(account) {
     sessionRequest.current?.abort();
     setUser(account);
@@ -65,28 +60,32 @@ export default function App() {
     navigate(portalPath[account.role], '#overview');
   }
 
-  if (user === undefined) return <main className="boot"><Brand /><Loading /></main>;
   const requiredRole = protectedRoles[path];
-  const legacyPortal = path === '/' && user && /^#(?:overview|reports|report\/|create|tracking|workers|departments|collection|guide)/.test(window.location.hash);
+  const legacyPortal = path === '/' && user && /^#(?:overview|reports|report\/|create|tracking|workers|departments|collection|guide)/.test(hash);
+  let screen;
   if (requiredRole || path === '/portal' || legacyPortal) {
     if (user && (!requiredRole || user.role === requiredRole)) {
-      return <Portal key={user.id} user={user} onExit={() => { updateSession(null); navigate(path === '/admin' ? '/admin/login' : '/'); }} />;
+      screen = <Portal key={user.id} user={user} page={hash.slice(1) || 'overview'} motion={motion}
+        onNavigate={(next, hint) => navigate(path, '#' + next, hint)}
+        onExit={() => { updateSession(null); navigate(path === '/admin' ? '/admin/login' : '/'); }} />;
+    } else {
+      const notice = user && requiredRole && user.role !== requiredRole
+        ? `This browser is signed in as ${user.login_id}. Sign in as ${requiredRole === 'admin' ? 'an administrator' : `a ${requiredRole}`} to open this workspace.`
+        : '';
+      screen = <AuthScreen mode={path === '/admin' ? 'admin' : 'login'} notice={notice} onAuth={signedIn} />;
     }
-    const notice = user && requiredRole && user.role !== requiredRole
-      ? `This browser is signed in as ${user.login_id}. Sign in as ${requiredRole === 'admin' ? 'an administrator' : `a ${requiredRole}`} to open this workspace.`
-      : '';
-    return <PublicLayout user={user}><AuthScreen mode={path === '/admin' ? 'admin' : 'login'} notice={notice} onAuth={signedIn} /></PublicLayout>;
-  }
-  if (authPages[path]) return <PublicLayout user={user}><AuthScreen mode={authPages[path]} onAuth={signedIn} /></PublicLayout>;
-  if (path === '/report') {
-    return <PublicLayout user={user}><GuestReport receipt={receipt} onCreated={(value) => { setReceipt(value); window.scrollTo(0, 0); }}
+  } else if (authPages[path]) screen = <AuthScreen mode={authPages[path]} onAuth={signedIn} />;
+  else if (path === '/report') {
+    screen = <GuestReport receipt={receipt} onCreated={(value) => { setReceipt(value); window.scrollTo(0, 0); }}
       onTrack={() => { setTrackingCode(receipt.tracking_code); setReceipt(null); navigate('/track'); }}
-      onHome={() => { setReceipt(null); navigate('/'); }} /></PublicLayout>;
-  }
-  if (path === '/track') {
-    return <PublicLayout user={user}><div className="public-page tracking-page">
-      <Tracking initialCode={trackingCode} />
-    </div></PublicLayout>;
-  }
-  return <PublicLayout user={user}><Home /></PublicLayout>;
+      onHome={() => { setReceipt(null); navigate('/'); }} />;
+  } else if (path === '/track') {
+    screen = <div className="public-page tracking-page"><Tracking initialCode={trackingCode} /></div>;
+  } else screen = <Home />;
+
+  return <>
+    {user !== undefined && (screen.type === Portal ? screen
+      : <PublicLayout user={user} path={path} motion={motion}>{screen}</PublicLayout>)}
+    {boot && <BootScreen ready={user !== undefined} onFinished={() => setBoot(false)}><Brand /></BootScreen>}
+  </>;
 }

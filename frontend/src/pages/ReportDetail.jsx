@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Camera, Clock3, Copy, History, MapPin, Sparkles } from 'lucide-react';
 import { api, date, post, statuses } from '../services/api';
-import { Loading, MapView, Notice, Photo, Status } from '../components';
+import { MapView, Notice, Photo, Status } from '../components';
+import { ComplaintDetailSkeleton } from '../components/Loading';
 import AdminReview from './AdminReview';
 
 const actionLabels = {
@@ -105,7 +106,7 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
     }
     run(`/reports/${id}/actions/${action}`, {
       note, rating: rating ? Number(rating) : null, review_id: report.review_id,
-    }, 'Complaint updated.');
+    }, action === 'confirm' ? 'Resolution confirmed.' : 'Complaint updated.');
   }
   function sendProof(event) {
     event.preventDefault();
@@ -119,8 +120,9 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
     catch { setError('Copy the tracking code from the complaint details.'); }
   }
 
-  if (!report) return <><button className="button secondary" onClick={onBack}><ArrowLeft size={16} /> Back to complaints</button>
-    {error ? <Notice>{error}</Notice> : <Loading />}</>;
+  if (!report) return <div className="detail-stack">
+    <button className="button secondary back" onClick={onBack}><ArrowLeft size={16} /> Back to complaints</button>
+    {error ? <Notice>{error}</Notice> : <ComplaintDetailSkeleton admin={user.role === 'admin'} />}</div>;
   const permitted = report.follows_duplicate ? [] : actions(user.role, report.status);
   const submitting = user.role === 'worker' && report.status === 'in_progress';
   const eligible = availability?.workers ?? [];

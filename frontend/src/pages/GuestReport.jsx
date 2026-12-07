@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, CircleCheck, Copy, UserRoundPlus } from 'lucide-react';
-import { Loading, Notice } from '../components';
+import { ArrowLeft, ArrowRight, Copy, UserRoundPlus } from 'lucide-react';
+import { Notice, SuccessMark } from '../components';
 import { PageHero } from '../components/CivicUI';
+import { ReportFormSkeleton } from '../components/Loading';
 import { api } from '../services/api';
 import ReportForm from './ReportForm';
 
@@ -14,7 +15,7 @@ function Receipt({ receipt, onTrack, onHome }) {
     catch { setError(`Select and copy the ${label.toLowerCase()} shown below.`); }
   }
   return <section className="card form-card receipt-card">
-    <span className="section-icon"><CircleCheck size={23} /></span>
+    <span className="section-icon"><SuccessMark size={23} /></span>
     <h1>Complaint submitted successfully.</h1>
     {receipt.linked && <p>This report was linked to an existing complaint. Use your tracking number to follow its progress.</p>}
     <div className="receipt-field"><strong>Your tracking number</strong>
@@ -51,6 +52,6 @@ export default function GuestReport({ receipt, onCreated, onTrack, onHome }) {
   return <div className="public-page guest-page">
     <PageHero title="Report as Guest" subtitle="Report an issue without creating an account." Icon={UserRoundPlus}
       back={<a href="/" className="icon-button page-back" aria-label="Back to home"><ArrowLeft size={21} /></a>} />
-    {error ? <Notice>{error}</Notice> : catalog ? <ReportForm guest catalog={catalog} onCreated={onCreated} /> : <Loading />}
+    {error ? <Notice>{error}</Notice> : catalog ? <ReportForm guest catalog={catalog} onCreated={onCreated} /> : <ReportFormSkeleton />}
   </div>;
 }

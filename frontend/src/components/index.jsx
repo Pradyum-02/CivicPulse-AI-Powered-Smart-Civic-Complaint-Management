@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertCircle, Building2, CheckCircle2, Clock3, ImageOff, LoaderCircle, LocateFixed, MapPin, Radar, RefreshCw, Shield, UserRound } from 'lucide-react';
+import { AlertCircle, Building2, CircleCheck, CheckCircle2, Clock3, ImageOff, LoaderCircle, LocateFixed, MapPin, Radar, RefreshCw, Shield, UserRound } from 'lucide-react';
 import L from 'leaflet';
 import { apiUrl, statuses } from '../services/api';
 
@@ -8,9 +8,12 @@ export function Brand() {
 }
 
 export function Notice({ children, good }) {
-  if (!children) return null;
-  const Icon = good ? CheckCircle2 : AlertCircle;
-  return <div className={`notice ${good ? 'success' : 'error'}`} role={good ? 'status' : 'alert'}><Icon size={16} /> <span>{children}</span></div>;
+  return <div className={`notice ${good ? 'success' : 'error'}`} data-visible={!!children} role={good ? 'status' : 'alert'}>
+    {good ? <SuccessMark size={16} /> : <AlertCircle size={16} aria-hidden="true" />} <span>{children}</span></div>;
+}
+
+export function SuccessMark({ size }) {
+  return <CircleCheck className="success-mark" size={size} aria-hidden="true" />;
 }
 
 export function Loading() {
@@ -60,11 +63,18 @@ export function MapView({ point, onPick, label = 'Complaint location map' }) {
 }
 
 export function Photo({ report, media, label }) {
-  const [failed, setFailed] = useState(false);
-  if (!media || failed) return <div className="photo-placeholder"><ImageOff size={21} />{media ? 'Image unavailable' : `No ${label.toLowerCase()} photo yet`}</div>;
-  const url = apiUrl(`/reports/${report.id}/media/${media.id}`);
-  return <a href={url} target="_blank" rel="noreferrer" className="photo-link">
-    <img alt={label} src={url} onError={() => setFailed(true)} /></a>;
+  const src = media ? apiUrl(`/reports/${report.id}/media/${media.id}`) : '';
+  return <EvidencePhoto key={src} src={src} label={label} />;
+}
+
+export function EvidencePhoto({ src, label }) {
+  const [state, setState] = useState('loading');
+  if (!src || state === 'failed') return <div className="photo-placeholder">
+    <ImageOff size={21} />{src ? 'Image unavailable' : `No ${label.toLowerCase()} photo yet`}</div>;
+  return <a href={src} target="_blank" rel="noreferrer" className="photo-link"
+    data-loading={state === 'loading'} aria-busy={state === 'loading'}>
+    <img alt={label} src={src} referrerPolicy="no-referrer"
+      onLoad={() => setState('loaded')} onError={() => setState('failed')} /></a>;
 }
 
 export function Coordinates({ coordinates, onCoordinates, point, address }) {

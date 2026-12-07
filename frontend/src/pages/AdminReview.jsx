@@ -37,7 +37,7 @@ export default function AdminReview({ report, before, after, assessment, actionF
     </div>
     <Notice>{error}</Notice><Notice good>{message}</Notice>
     <div className="review-columns">
-      <div className="review-stack">
+      <div key={tab} className="review-stack review-tab-content">
       {tab === 'review' ? <>
         <Card title="Complaint Information" Icon={ClipboardList}
           tag={<span className="code-chip"><UserRound size={14} />{report.submission_type === 'guest' ? 'Submitted by Guest' : 'Submitted by Citizen'}</span>}>

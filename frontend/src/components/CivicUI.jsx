@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronRight, CircleAlert, ClipboardList, Flag, MapPin } from 'lucide-react';
 import { apiUrl, date, statuses } from '../services/api';
+import { Skeleton } from './Loading';
 
 export function Park({ className = '' }) {
   return <img className={`park-art ${className}`} src="/city-park.webp" alt="" aria-hidden="true" />;
@@ -17,7 +18,12 @@ export function PageHero({ title, subtitle, Icon, back }) {
 }
 
 export function MobileNav({ links, current, onSelect }) {
-  return <nav className="mobile-bottom" aria-label="Mobile navigation">{links.map(({ id, href, name, Icon }) => {
+  const selected = links.findIndex(({ id, href }) => current === (id ?? href));
+  return <nav className="mobile-bottom" aria-label="Mobile navigation">
+    <span className="mobile-highlight" aria-hidden="true" data-active={selected >= 0}>
+      <span style={{ '--tab-index': Math.max(0, selected) }} />
+    </span>
+    {links.map(({ id, href, name, Icon }) => {
     const content = <><Icon size={22} /><span>{name}</span></>;
     return onSelect
       ? <button type="button" key={id} onClick={() => onSelect(id)} aria-current={current === id ? 'page' : undefined}>{content}</button>
@@ -25,10 +31,41 @@ export function MobileNav({ links, current, onSelect }) {
   })}</nav>;
 }
 
-export function SummaryStat({ label, value, Icon = ClipboardList, tone = 'mint' }) {
+function CountUp({ value }) {
+  const display = useRef(null);
+  const previous = useRef(0);
+  const formatted = value.toLocaleString();
+  useEffect(() => {
+    const from = previous.current;
+    const node = display.current;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let frame;
+    const start = window.performance.now();
+    function draw(now) {
+      const progress = Math.min((now - start) / 220, 1);
+      previous.current = reduced.matches ? value
+        : Math.round(from + (value - from) * (1 - (1 - progress) ** 3));
+      node.textContent = previous.current.toLocaleString();
+      if (progress < 1 && !reduced.matches) frame = window.requestAnimationFrame(draw);
+    }
+    if (from !== value && !reduced.matches) draw(start);
+    else {
+      previous.current = value;
+      node.textContent = formatted;
+    }
+    return () => window.cancelAnimationFrame(frame);
+  }, [value, formatted]);
+  return <span className="count-up">
+    <span className="motion-sr-only">{formatted}</span>
+    <span className="count-visual" data-value={formatted} aria-hidden="true"><span ref={display}>{formatted}</span></span>
+  </span>;
+}
+
+export function SummaryStat({ label, value, loading, Icon = ClipboardList, tone = 'mint' }) {
   return <div className={`summary-stat tone-${tone}`}>
-    <span className="summary-icon"><Icon size={23} /></span>
-    <div><strong>{typeof value === 'number' ? value.toLocaleString() : value ?? '—'}</strong><span>{label}</span></div>
+    <span className="summary-icon">{loading ? <Skeleton className="skeleton-stat-icon" /> : <Icon size={23} />}</span>
+    <div><strong>{loading ? <Skeleton className="skeleton-stat-value" />
+      : typeof value === 'number' ? <CountUp value={value} /> : value ?? '—'}</strong><span>{label}</span></div>
   </div>;
 }
 
