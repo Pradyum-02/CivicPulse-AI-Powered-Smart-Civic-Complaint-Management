@@ -30,3 +30,25 @@ test('hidden tabs stop polling and resume without overlapping requests', async (
   await page.clock.fastForward(30000);
   expect(await calls()).toBe(2);
 });
+
+test('focus reuses a pending session check and refreshes after it completes', async ({ page }) => {
+  let calls = 0;
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  await page.route('**/api/auth/me', async route => {
+    calls++;
+    await pending;
+    await route.fulfill({ status: 401, json: { detail: 'No session' } });
+  });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => calls).toBe(1);
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('focus'));
+    window.dispatchEvent(new Event('focus'));
+  });
+  release();
+  await expect(page.locator('main').first()).toBeVisible();
+  expect(calls).toBe(1);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect.poll(() => calls).toBe(2);
+});

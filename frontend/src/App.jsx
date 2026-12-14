@@ -23,6 +23,10 @@ export default function App() {
   const sessionRequest = useRef(null);
   const sessionChannel = useRef(null);
   useEffect(() => {
+    function onFocus() {
+      // A focus event can arrive while the initial session check is in flight.
+      if (!sessionRequest.current) refreshSession();
+    }
     async function refreshSession() {
       sessionRequest.current?.abort();
       const request = new AbortController();
@@ -34,18 +38,20 @@ export default function App() {
         if (!request.signal.aborted) {
           setUser((previous) => error.status === 401 || previous === undefined ? null : previous);
         }
+      } finally {
+        if (sessionRequest.current === request) sessionRequest.current = null;
       }
     }
     const channel = window.BroadcastChannel ? new window.BroadcastChannel('civicpulse-auth') : null;
     sessionChannel.current = channel;
     channel?.addEventListener('message', refreshSession);
-    window.addEventListener('focus', refreshSession);
+    window.addEventListener('focus', onFocus);
     window.addEventListener(sessionChangedEvent, refreshSession);
     refreshSession();
     return () => {
       sessionRequest.current?.abort();
       channel?.close();
-      window.removeEventListener('focus', refreshSession);
+      window.removeEventListener('focus', onFocus);
       window.removeEventListener(sessionChangedEvent, refreshSession);
     };
   }, []);
