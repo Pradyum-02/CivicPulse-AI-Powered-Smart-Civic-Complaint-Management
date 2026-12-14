@@ -76,7 +76,7 @@ The platform combines modern web technologies, geospatial intelligence, private 
 
 Captured in Google Chrome on the production site. Personal details, tracking numbers, complaint locations, and private evidence are masked.
 
-[Open CivicPulse](https://civicpulse-smart-civic.vercel.app/) · [View the live API documentation](https://civicpulse-smart-api.vercel.app/docs)
+**Hosting status, 15 December 2026 (IST).** The [portal](https://civicpulse-smart-civic.vercel.app/), [backend health check](https://civicpulse-smart-api.vercel.app/api/health) and [API documentation](https://civicpulse-smart-api.vercel.app/docs) returned HTTP 402 during a Vercel usage pause. Both aliases remain assigned. See [production recovery](OPERATIONS.md#production-recovery).
 
 ### Public Website
 
@@ -991,6 +991,8 @@ Generated runtime directories and private environment files are excluded from so
 ---
 
 ## 🧪 Testing & Quality Assurance
+
+See the [CPU audit and operating notes](OPERATIONS.md) for local benchmarks, scheduler behavior, AI verification, release and rollback steps, and the 72-hour monitoring plan.
 
 CivicPulse includes automated backend tests, frontend validation, browser workflow tests and database-level verification.
 

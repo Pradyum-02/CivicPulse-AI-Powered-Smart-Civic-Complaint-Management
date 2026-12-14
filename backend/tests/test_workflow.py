@@ -221,6 +221,131 @@ def test_capacity_under_concurrent_submissions(accounts, complaint_factory):
             sql(db, "update civicpulse_demo.users set capacity=5 where id=:id", id=worker["id"])
 
 
+def test_simultaneous_identical_submissions_link_once(accounts, complaint_factory):
+    with ThreadPoolExecutor(max_workers=2) as jobs:
+        submitted = list(jobs.map(
+            lambda _: complaint_factory(number=221, latitude="12.975"), range(2)
+        ))
+
+    assert sum(item["linked"] for item in submitted) == 1
+    with engine().connect() as db:
+        rows = many(db, """select id,duplicate_of from civicpulse_demo.reports
+                           where id=any(cast(:ids as uuid[]))""",
+                    ids=[item["id"] for item in submitted])
+    assert len(rows) == 2
+    assert sum(row["duplicate_of"] is None for row in rows) == 1
+    original_id = next(row["id"] for row in rows if row["duplicate_of"] is None)
+    assert all(row["duplicate_of"] is None or row["duplicate_of"] == original_id for row in rows)
+
+
+def test_competing_worker_assignments_leave_one_active_assignment(
+    accounts, alternate_road_worker, complaint_factory
+):
+    report = complaint_factory(category="pothole", latitude="12.975")
+    admin = accounts["admin"]
+    worker_ids = [
+        accounts["roads"].get("/api/auth/me").json()["id"],
+        alternate_road_worker(),
+    ]
+
+    def assign(worker_id):
+        return admin.post(f"/api/admin/reports/{report['id']}/assignment",
+                          json={"worker_id": worker_id})
+
+    with ThreadPoolExecutor(max_workers=2) as jobs:
+        responses = list(jobs.map(assign, worker_ids))
+    assert all(response.status_code == 200 for response in responses)
+
+    with engine().connect() as db:
+        current = one(db, """select assigned_worker_id,status from civicpulse_demo.reports
+                             where id=:id""", id=report["id"])
+        active = many(db, """select worker_id from civicpulse_demo.assignments
+                             where report_id=:id and ended_at is null""", id=report["id"])
+    assert current["status"] == "assigned"
+    assert len(active) == 1
+    assert str(active[0]["worker_id"]) == str(current["assigned_worker_id"])
+
+
+def test_competing_worker_start_actions_have_one_valid_transition(accounts, complaint_factory):
+    report = complaint_factory(latitude="12.976")
+    worker = accounts["waste"]
+    path = f"/api/reports/{report['id']}/actions/start"
+    with ThreadPoolExecutor(max_workers=2) as jobs:
+        responses = list(jobs.map(lambda _: worker.post(path, json={}), range(2)))
+
+    assert sorted(response.status_code for response in responses) == [200, 409]
+    with engine().connect() as db:
+        row = one(db, """select status,
+                   count(*) filter(where new_status='in_progress') as transitions
+                   from civicpulse_demo.reports r
+                   join civicpulse_demo.report_status_history h on h.report_id=r.id
+                   where r.id=:id group by r.status""", id=report["id"])
+    assert row["status"] == "in_progress"
+    assert row["transitions"] == 1
+
+
+def test_overlapping_assignment_retries_assign_once(accounts, complaint_factory):
+    worker = accounts["waste"].get("/api/auth/me").json()
+    with engine().begin() as db:
+        row = one(db, """select capacity,
+                   count(a.id)::int as workload
+                   from civicpulse_demo.users u
+                   left join civicpulse_demo.assignments a
+                     on a.worker_id=u.id and a.ended_at is null
+                   where u.id=:id group by u.capacity""", id=worker["id"])
+        assert row["workload"] > 0
+        sql(db, "update civicpulse_demo.users set capacity=:capacity where id=:id",
+            capacity=row["workload"], id=worker["id"])
+
+    try:
+        report = complaint_factory(latitude="12.977")
+        assert report["status"] == "submitted"
+        with engine().begin() as db:
+            sql(db, "update civicpulse_demo.users set capacity=:capacity where id=:id",
+                capacity=row["capacity"], id=worker["id"])
+
+        with ThreadPoolExecutor(max_workers=2) as jobs:
+            list(jobs.map(lambda _: reports.retry_assignments(), range(2)))
+
+        with engine().connect() as db:
+            current = one(db, "select status,assigned_worker_id from civicpulse_demo.reports where id=:id",
+                          id=report["id"])
+            active = many(db, """select worker_id from civicpulse_demo.assignments
+                                 where report_id=:id and ended_at is null""", id=report["id"])
+        assert current["status"] == "assigned"
+        assert len(active) == 1
+        assert str(active[0]["worker_id"]) == str(current["assigned_worker_id"])
+    finally:
+        with engine().begin() as db:
+            sql(db, "update civicpulse_demo.users set capacity=:capacity where id=:id",
+                capacity=row["capacity"], id=worker["id"])
+
+
+def test_concurrent_confirmation_and_reopening_are_serialized(accounts, complaint_factory):
+    citizen, worker = accounts["citizen"], accounts["waste"]
+    report = complaint_factory(latitude="12.978")
+    path = f"/api/reports/{report['id']}"
+    assert worker.post(path + "/actions/start", json={}).status_code == 200
+    assert worker.post(path + "/proof", files={
+        "photo": ("after.png", fixture_photo(88), "image/png"),
+    }).status_code == 200
+    review_id = citizen.get(path).json()["review_id"]
+
+    def decide(action):
+        return citizen.post(path + f"/actions/{action}", json={"review_id": review_id})
+
+    with ThreadPoolExecutor(max_workers=2) as jobs:
+        responses = list(jobs.map(decide, ("confirm", "reopen")))
+    assert sorted(response.status_code for response in responses) == [200, 409]
+    with engine().connect() as db:
+        row = one(db, """select r.status,count(f.id)::int as feedback
+                         from civicpulse_demo.reports r
+                         left join civicpulse_demo.feedback f on f.report_id=r.id
+                         where r.id=:id group by r.status""", id=report["id"])
+    assert row["status"] in {"resolved", "reopened", "assigned"}
+    assert row["feedback"] == 1
+
+
 def test_analytics_and_waste(accounts):
     admin, worker = accounts["admin"], accounts["waste"]
     metrics = admin.get("/api/admin/metrics").json()

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Camera, Clock3, Copy, History, MapPin, Sparkles } from 'lucide-react';
+import { pollVisible, updateIfChanged } from '../services/poll';
 import { api, date, post, statuses } from '../services/api';
 import { MapView, Notice, Photo, Status } from '../components';
 import { ComplaintDetailSkeleton } from '../components/Loading';
@@ -38,12 +39,13 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     async function poll() {
       if (updating.current) return;
       const version = ++readVersion.current;
       try {
-        const data = await api(`/reports/${id}`, { actor: user.id });
-        if (active && version === readVersion.current) setReport(data);
+        const data = await api(`/reports/${id}`, { actor: user.id, signal: controller.signal });
+        if (active && version === readVersion.current) updateIfChanged(setReport, data);
       } catch (err) {
         if (active && version === readVersion.current) {
           setError(err.message);
@@ -51,9 +53,8 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
         }
       }
     }
-    poll();
-    const interval = window.setInterval(poll, 6000);
-    return () => { active = false; window.clearInterval(interval); };
+    const stop = pollVisible(poll, 15000);
+    return () => { active = false; controller.abort(); stop(); };
   }, [id, user.id]);
   useEffect(() => {
     if (!canAssign) return undefined;
@@ -62,15 +63,14 @@ export default function ReportDetail({ id, user, onBack, onUpdate }) {
       try {
         const result = await api(`/admin/reports/${id}/eligible?include_reason=true`,
           { signal: controller.signal, actor: user.id });
-        if (!controller.signal.aborted) setAvailability(result);
+        if (!controller.signal.aborted) updateIfChanged(setAvailability, result);
       } catch (err) {
         if (!controller.signal.aborted) setAvailability({ workers: [], unavailable_reason: err.message });
       }
     }
     setAvailability(null);
-    loadWorkers();
-    const interval = window.setInterval(loadWorkers, 10000);
-    return () => { controller.abort(); window.clearInterval(interval); };
+    const stop = pollVisible(loadWorkers, 30000);
+    return () => { controller.abort(); stop(); };
   }, [id, user.id, canAssign, assignedWorker]);
   useEffect(() => {
     if (!proof) { setPreview(''); return undefined; }

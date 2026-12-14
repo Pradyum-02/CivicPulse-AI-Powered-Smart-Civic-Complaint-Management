@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Building2, ChartNoAxesCombined, CircleHelp, ClipboardCheck, ClipboardList, CloudUpload,
   FilePlus2, FileText, History, Home, LogOut, MapPin, Menu, Plus, Radar, Recycle, Search, Settings, UserRound,
   Users, Wrench, X, Zap } from 'lucide-react';
+import { pollVisible, updateIfChanged } from '../services/poll';
 import { api, post, statuses } from '../services/api';
 import { Brand, Notice } from '../components';
 import { MobileNav, Park } from '../components/CivicUI';
@@ -49,7 +50,8 @@ export default function Portal({ user, onExit, page, motion, onNavigate }) {
   const [starting, setStarting] = useState('');
   const [filter, setFilter] = useState({ q: '', status: '', department: '', worker: '' });
   const [queuePage, setQueuePage] = useState(1);
-  const [adminQueue, setAdminQueue] = useState(null);
+  const [filteredQueue, setAdminQueue] = useState(null);
+  const [reportTotal, setReportTotal] = useState(null);
   const adminMode = user.role === 'admin';
   const canCollectWaste = catalog.departments.some((department) => department.id === user.department_id
     && department.code === 'waste' && department.active);
@@ -83,24 +85,38 @@ export default function Portal({ user, onExit, page, motion, onNavigate }) {
     navigate(section);
   }
   const openReport = (id) => navigate(`report/${id}`);
-  const refresh = useCallback(async () => {
-    const request = { actor: user.id };
+  const needsWorkers = adminMode && !reportId && (queueTab || active === 'workers' || active === 'departments');
+  const refresh = useCallback(async (signal) => {
+    const request = { actor: user.id, signal };
     const requests = [api(adminMode ? '/admin/reports?page_size=100' : '/reports', request), api('/catalog', request)];
-    if (adminMode) requests.push(api('/admin/metrics', request), api('/admin/workers', request));
+    if (adminMode) requests.push(api('/admin/metrics', request));
+    if (needsWorkers) requests.push(api('/admin/workers', request));
     try {
       const [queue, configuration, counts, staff] = await Promise.all(requests);
-      setReports(adminMode ? queue.items : queue); setCatalog(configuration);
-      if (counts) { setMetrics(counts); setWorkers(staff); }
+      if (signal?.aborted) return;
+      updateIfChanged(setReports, adminMode ? queue.items : queue);
+      updateIfChanged(setCatalog, configuration);
+      if (adminMode) setReportTotal(queue.total);
+      if (counts) updateIfChanged(setMetrics, counts);
+      if (staff) updateIfChanged(setWorkers, staff);
       setError('');
-    } catch (err) { setError(err.message); }
-    finally { setLoading(false); }
-  }, [adminMode, user.id]);
+    } catch (err) { if (!signal?.aborted) setError(err.message); }
+    finally { if (!signal?.aborted) setLoading(false); }
+  }, [adminMode, needsWorkers, user.id]);
   useEffect(() => {
-    refresh();
-    const interval = window.setInterval(refresh, 10000);
-    return () => window.clearInterval(interval);
+    const controller = new AbortController();
+    const stop = pollVisible(() => refresh(controller.signal), 30000);
+    return () => { stop(); controller.abort(); };
   }, [refresh]);
+  // The workspace already receives the first 100 reports in server order.
+  const offset = (queuePage - 1) * 10;
+  const reusePage = adminMode && active === 'reports' && !reportId && reportTotal !== null
+    && offset < 100 && (offset === 0 || offset < reports.length) && !Object.values(filter).some(v => v.trim());
+  const adminQueue = reusePage
+    ? { key: queueKey, data: { items: reports.slice(offset, offset + 10), total: reportTotal, page: queuePage, page_size: 10 } }
+    : filteredQueue;
   useEffect(() => {
+    if (reusePage) return undefined;
     if (!adminMode || !queueTab || reportId) return undefined;
     const controller = new AbortController();
     const params = new URLSearchParams({ page: queuePage });
@@ -114,7 +130,7 @@ export default function Portal({ user, onExit, page, motion, onNavigate }) {
         const loaded = await api(`/admin/reports?${params}`, { signal: controller.signal, actor: user.id });
         const last = Math.max(1, Math.ceil(loaded.total / loaded.page_size));
         if (queuePage > last) setQueuePage(last);
-        else setAdminQueue({ key: queueKey, data: loaded });
+        else updateIfChanged(setAdminQueue, { key: queueKey, data: loaded });
       } catch (err) {
         if (err.name !== 'AbortError') {
           setAdminQueue((previous) => ({ key: queueKey, error: err.message,
@@ -122,10 +138,9 @@ export default function Portal({ user, onExit, page, motion, onNavigate }) {
         }
       }
     }
-    const first = window.setTimeout(load, 160);
-    const interval = window.setInterval(load, 10000);
-    return () => { controller.abort(); window.clearTimeout(first); window.clearInterval(interval); };
-  }, [adminMode, active, queueTab, reportId, queuePage, filter, queueKey, user.id]);
+    const stop = pollVisible(load, 30000, 160);
+    return () => { controller.abort(); stop(); };
+  }, [adminMode, reusePage, active, queueTab, reportId, queuePage, filter, queueKey, user.id]);
   const visibleReports = useMemo(() => reports.filter((item) => {
     const query = filter.q.trim().toLowerCase();
     return (!filter.status || item.status === filter.status) &&

@@ -128,8 +128,9 @@ def save_department(user, payload, department_id=None):
 def metrics(user):
     require(user, "admin")
     with engine().connect() as db:
-        groups = many(db, "select status,count(*)::int as total from civicpulse_demo.reports group by status")
-        extras = one(db, """select count(*)::int as total,
+        # Single scan and snapshot for totals, status counts and SLA indicators.
+        counts = ", ".join(f"count(*) filter (where status='{s}')::int as n_{s}" for s in STATUSES)
+        extras = dict(one(db, f"""select {counts}, count(*)::int as total,
                       count(*) filter (where due_at<now() and status not in
                         ('resolved','cancelled','rejected'))::int as overdue,
                       count(*) filter (where priority in ('high','critical'))::int as high_priority,
@@ -140,7 +141,7 @@ def metrics(user):
                         extract(epoch from resolved_at-created_at)/3600)
                         filter (where status='resolved' and not follows_duplicate))::numeric,1)
                         as median_resolution_hours
-                      from civicpulse_demo.reports""")
+                      from civicpulse_demo.reports"""))
         departments = many(db, """select d.name,count(r.id)::int as total from civicpulse_demo.departments d
                    left join civicpulse_demo.reports r on r.department_id=d.id group by d.id order by total desc,d.name""")
         waste = many(db, """select coalesce(w.name,'Outside mapped wards') as ward,
@@ -148,8 +149,8 @@ def metrics(user):
                    join civicpulse_demo.households h on h.id=c.household_id
                    left join civicpulse_demo.wards w on w.id=h.ward_id
                    group by 1,2 order by 1,2""")
-    return dict(extras) | {"statuses": dict.fromkeys(STATUSES, 0) | {g["status"]: g["total"] for g in groups},
-                          "departments": departments, "waste": waste}
+    statuses = {s: extras.pop(f"n_{s}") for s in STATUSES}
+    return extras | {"statuses": statuses, "departments": departments, "waste": waste}
 
 
 ASSIGNABLE = {"submitted", "assigned", "in_progress", "reopened"}

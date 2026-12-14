@@ -271,7 +271,7 @@ def duplicate(db, report, photo, signature):
              id=report, sha=photo.sha256)
     for row in rows:
         exact = row["sha256"] == photo.sha256
-        near = perceptual_match(photo, signature, row["perceptual_hash"], row["visual_signature"])
+        near = not exact and perceptual_match(photo, signature, row["perceptual_hash"], row["visual_signature"])
         if exact or near:
             return row, "exact_photo" if exact else "similar_photo"
     return None, "no_match"
