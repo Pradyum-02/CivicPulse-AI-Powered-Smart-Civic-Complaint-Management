@@ -25,7 +25,13 @@ select cron.schedule(
         timeout_milliseconds := 60000
     )
     from vault.decrypted_secrets
-    where name = 'civicpulse_assignment_cron';
+    where name = 'civicpulse_assignment_cron'
+      and exists (
+        select 1 from civicpulse_demo.reports r
+        join civicpulse_demo.departments d on d.id = r.department_id and d.active
+        where r.status in ('submitted', 'reopened')
+          and r.assigned_worker_id is null and not r.follows_duplicate
+      );
     $job$
 );
 

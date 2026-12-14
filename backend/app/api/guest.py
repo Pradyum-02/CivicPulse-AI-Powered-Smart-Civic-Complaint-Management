@@ -7,7 +7,7 @@ from app.ai.evidence import intake_assessment, summary
 from app.ai.images import read_photo
 from app.core.rate_limit import limit
 from app.services import admin, reports
-from .schemas import ActionInput, TrackingCode, mobile_number, safe_display_name
+from .schemas import ActionInput, TrackingCode, mobile_number
 
 router = APIRouter()
 ConfirmationKey = Annotated[str, StringConstraints(
@@ -47,7 +47,7 @@ def guest_create(
     address: Annotated[str | None, Form(max_length=250)] = None,
 ):
     limit(request, "guest-report", 8, 60)
-    clean_name = safe_display_name(name)
+    clean_name = name.strip()
     clean_phone = mobile_number(phone)
     if len(clean_name) < 2:
         raise HTTPException(422, "Enter your full name.")

@@ -992,6 +992,8 @@ Generated runtime directories and private environment files are excluded from so
 
 ## 🧪 Testing & Quality Assurance
 
+See the [CPU audit and operating notes](OPERATIONS.md) for local benchmarks, scheduler behavior, AI verification, release and rollback steps, and the 72-hour monitoring plan.
+
 CivicPulse includes automated backend tests, frontend validation, browser workflow tests and database-level verification.
 
 <div align="center">

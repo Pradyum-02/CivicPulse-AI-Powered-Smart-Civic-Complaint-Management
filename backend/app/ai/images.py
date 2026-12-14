@@ -1,5 +1,7 @@
 import hashlib
+import logging
 from dataclasses import dataclass
+from functools import cached_property, lru_cache
 from io import BytesIO
 from threading import Lock
 
@@ -24,9 +26,17 @@ PROMPTS = {
 @dataclass
 class Photo:
     image: Image.Image
-    jpeg: bytes
     sha256: str
-    fingerprint: str
+
+    @cached_property
+    def jpeg(self):
+        out = BytesIO()
+        self.image.save(out, "JPEG", quality=86, optimize=True)
+        return out.getvalue()
+
+    @cached_property
+    def fingerprint(self):
+        return fingerprint(self.image)
 
 
 def fingerprint(image):
@@ -59,9 +69,7 @@ def photo_from_bytes(raw, mime):
     except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
         raise HTTPException(422, "This file could not be decoded as a photo.") from None
     image.thumbnail((1600, 1600), Image.Resampling.LANCZOS)
-    out = BytesIO()
-    image.save(out, "JPEG", quality=86, optimize=True)
-    return Photo(image, out.getvalue(), hashlib.sha256(raw).hexdigest(), fingerprint(image))
+    return Photo(image, hashlib.sha256(raw).hexdigest())
 
 
 def read_photo(file: UploadFile):
@@ -70,10 +78,27 @@ def read_photo(file: UploadFile):
 
 class Classifier:
     def __init__(self, directory):
-        self.model = None
+        self.directory = directory
+        self.init_lock = Lock()
+        self.initialized = False
         self.last_key = None
         self.last_result = None
         self.lock = Lock()
+
+    @property
+    def model(self):
+        # Health and inference both require a real session. Serialize first use.
+        with self.init_lock:
+            if not self.initialized:
+                try:
+                    self._model = self._load(self.directory)
+                except Exception:
+                    logging.getLogger("civicpulse").exception("CLIP classifier initialization failed.")
+                    self._model = None
+                self.initialized = True
+            return self._model
+
+    def _load(self, directory):
         if not (directory / "model_quantized.onnx").is_file() or not (directory / "tokenizer.json").is_file():
             return
         import onnxruntime as ort
@@ -81,16 +106,19 @@ class Classifier:
 
         options = ort.SessionOptions()
         options.intra_op_num_threads = 3
-        self.model = ort.InferenceSession(str(directory / "model_quantized.onnx"), options,
-                                          providers=["CPUExecutionProvider"])
+        options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+        model = ort.InferenceSession(str(directory / "model_quantized.onnx"), options,
+                                     providers=["CPUExecutionProvider"])
         self.tokenizer = Tokenizer.from_file(str(directory / "tokenizer.json"))
         self.tokenizer.enable_padding(pad_id=49407, pad_token="<|endoftext|>")
-        self.text = self.encode(PROMPTS)
+        # Only static prompt strings are cached, never images or user decisions.
+        self.encode_tokens = lru_cache(maxsize=16)(self._encode_tokens)
+        return model
 
-    def encode(self, prompts):
+    def _encode_tokens(self, prompts):
         import numpy as np
 
-        tokens = self.tokenizer.encode_batch(list(prompts.values()))
+        tokens = self.tokenizer.encode_batch(list(prompts))
         return {
             "input_ids": np.array([token.ids for token in tokens], dtype=np.int64),
             "attention_mask": np.array([token.attention_mask for token in tokens], dtype=np.int64),
@@ -108,7 +136,7 @@ class Classifier:
             return self.last_result
 
     def predict(self, image):
-        scores = self.scores(image, PROMPTS, self.text)
+        scores = self.scores(image, PROMPTS)
         label, next_label = sorted(scores, key=scores.get, reverse=True)[:2]
         score = scores[label]
         decision = "manual_review"
@@ -121,13 +149,14 @@ class Classifier:
     def scores(self, image, prompts, text=None):
         import numpy as np
 
+        model = self.model
         resized = ImageOps.fit(image, (224, 224), method=Image.Resampling.BICUBIC)
         pixels = np.asarray(resized, dtype=np.float32) / 255
         pixels = (pixels - np.array([0.48145466, 0.4578275, 0.40821073], dtype=np.float32))
         pixels /= np.array([0.26862954, 0.26130258, 0.27577711], dtype=np.float32)
-        logits = self.model.run(["logits_per_image"],
-                                (text if text is not None else self.encode(prompts))
-                                | {"pixel_values": pixels.transpose(2, 0, 1)[None]})[0][0]
+        logits = model.run(["logits_per_image"],
+                           (text if text is not None else self.encode_tokens(tuple(prompts.values())))
+                           | {"pixel_values": pixels.transpose(2, 0, 1)[None]})[0][0]
         scores = np.exp(logits - logits.max())
         scores /= scores.sum()
         return {label: float(score) for label, score in zip(prompts, scores, strict=True)}

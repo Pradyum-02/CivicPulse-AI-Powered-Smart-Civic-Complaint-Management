@@ -47,11 +47,7 @@ async def lifespan(app):
         ready()
     except SQLAlchemyError:
         raise RuntimeError("PostgreSQL connection failed. Check DATABASE_URL and SSL settings.") from None
-    try:
-        app.state.classifier = await asyncio.to_thread(Classifier, cfg.model_dir)
-    except Exception:
-        log.exception("CLIP classifier initialization failed.")
-        app.state.classifier = Classifier(cfg.runtime_dir / "unavailable")
+    app.state.classifier = Classifier(cfg.model_dir)
     queue = None if cfg.vercel else asyncio.create_task(process_assignment_queue())
     try:
         yield
@@ -132,9 +128,11 @@ def health(request: Request):
 
 @app.post("/api/internal/retry-assignments", status_code=204, include_in_schema=False)
 def retry_assignment_queue(request: Request):
-    token = request.headers.get("Authorization", "").removeprefix("Bearer ")
+    headers = request.headers.getlist("Authorization")
+    scheme, _, token = headers[0].partition(" ") if len(headers) == 1 else ("", "", "")
     expected = settings().assignment_cron_token_sha256
-    if not expected or not hmac.compare_digest(hashlib.sha256(token.encode()).hexdigest(), expected):
+    if (scheme.lower() != "bearer" or not token or not expected
+            or not hmac.compare_digest(hashlib.sha256(token.encode()).hexdigest(), expected)):
         raise HTTPException(401, "Scheduler authentication is required.")
     retry_assignments()
 

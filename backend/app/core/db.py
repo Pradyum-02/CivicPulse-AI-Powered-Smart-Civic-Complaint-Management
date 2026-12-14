@@ -4,7 +4,6 @@ from ipaddress import ip_address
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
-from sqlalchemy.pool import NullPool
 
 from .config import settings
 
@@ -29,7 +28,9 @@ def engine():
             url = url.update_query_dict({"sslmode": "require"})
         connect_args = {"connect_timeout": 5}
         if cfg.vercel:
-            return create_engine(url, poolclass=NullPool, hide_parameters=True,
+            # Keep one idle connection per instance. Overflow is discarded on return.
+            return create_engine(url, pool_size=1, max_overflow=-1, pool_pre_ping=True,
+                                 pool_recycle=120, hide_parameters=True,
                                  connect_args=connect_args | {"prepare_threshold": None})
         return create_engine(url, pool_pre_ping=True, pool_size=4, max_overflow=4,
                              connect_args=connect_args, hide_parameters=True)

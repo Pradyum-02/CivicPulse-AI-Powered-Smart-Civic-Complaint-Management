@@ -1,7 +1,5 @@
 """Image quality, perceptual similarity and same-scene verification."""
 
-import cv2
-import numpy as np
 from PIL import Image, ImageOps
 
 from .images import PROMPTS, distance, photo_from_bytes
@@ -40,12 +38,17 @@ def summary(outcome):
 
 
 def gray(image, limit):
+    import numpy as np
+
     sample = image.copy()
     sample.thumbnail((limit, limit), Image.Resampling.LANCZOS)
     return np.asarray(sample.convert("L"))
 
 
 def quality(photo):
+    import cv2
+    import numpy as np
+
     sample = gray(photo.image, 384)
     low, high = np.percentile(sample, [5, 95])
     prob = np.bincount(sample.ravel(), minlength=256) / sample.size
@@ -71,6 +74,9 @@ def quality(photo):
 
 
 def intake_assessment(classifier, photo):
+    import cv2
+    import numpy as np
+
     if invalid := quality(photo):
         return invalid
     if classifier.model is None:
@@ -121,9 +127,13 @@ def require_intake(outcome, category):
 
 
 def visual_signature(photo):
+    import cv2
+    import numpy as np
+
     small = np.asarray(ImageOps.fit(photo.image.convert("L"), (32, 32)), dtype=np.float32)
     low = cv2.dct(small)[:8, :8].ravel()
-    bits = "".join("1" if value > np.median(low[1:]) else "0" for value in low)
+    median = np.median(low[1:])
+    bits = "".join("1" if value > median else "0" for value in low)
     rgb = np.asarray(photo.image.resize((64, 64)).convert("RGB")) // 64
     palette = np.bincount((rgb[:, :, 0] * 16 + rgb[:, :, 1] * 4 + rgb[:, :, 2]).ravel(), minlength=64)
     return {"phash": f"{int(bits, 2):016x}", "palette": palette.tolist()}
@@ -138,6 +148,8 @@ def perceptual_match(photo, signature, prior_hash, prior_signature):
 
 
 def scene_matches(before, after):
+    import cv2
+
     left, right = gray(before.image, 840), gray(after.image, 840)
     primary = geometric_match(left, right, cv2.ORB_create(nfeatures=1200), cv2.NORM_HAMMING,
                               ratio=.73, minimum=14, fraction=.48, area=.055)
@@ -155,6 +167,9 @@ def scene_matches(before, after):
 
 
 def geometric_match(left, right, detector, norm, *, ratio, minimum, fraction, area):
+    import cv2
+    import numpy as np
+
     kp_left, desc_left = detector.detectAndCompute(left, None)
     kp_right, desc_right = detector.detectAndCompute(right, None)
     if desc_left is None or desc_right is None or min(len(desc_left), len(desc_right)) < 2:
@@ -180,6 +195,8 @@ def geometric_match(left, right, detector, norm, *, ratio, minimum, fraction, ar
 
 
 def verify_repair(classifier, original_jpeg, after, category, original_sha):
+    import numpy as np
+
     if invalid := quality(after):
         return invalid
     before = photo_from_bytes(original_jpeg, "image/jpeg")

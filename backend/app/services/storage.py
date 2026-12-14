@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import logging
 import time
+from functools import lru_cache
 from pathlib import PurePosixPath
 from urllib.parse import quote
 
@@ -25,6 +26,13 @@ def local_path(path):
     return settings().runtime_dir / "media" / path
 
 
+@lru_cache(maxsize=1)
+def storage_client():
+    # Keep TLS connections warm. Use explicit requests without client cookies.
+    return httpx.Client(timeout=12, limits=httpx.Limits(max_keepalive_connections=2,
+                                                       keepalive_expiry=20))
+
+
 def remote(method, endpoint, **kwargs):
     cfg = settings()
     secret = cfg.supabase_secret_key.get_secret_value()
@@ -33,8 +41,9 @@ def remote(method, endpoint, **kwargs):
         headers["Authorization"] = f"Bearer {secret}"
     headers.update(kwargs.pop("headers", {}))
     try:
-        response = httpx.request(method, f"{cfg.supabase_url.rstrip('/')}/storage/v1/{endpoint}",
-                                 headers=headers, timeout=12, **kwargs)
+        request = httpx.Request(method, f"{cfg.supabase_url.rstrip('/')}/storage/v1/{endpoint}",
+                                headers=headers, **kwargs)
+        response = storage_client().send(request)
         response.raise_for_status()
         return response
     except httpx.HTTPError:
