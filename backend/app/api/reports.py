@@ -32,7 +32,7 @@ def workspace(user: User, workers: bool = False):
     counts = admin.metrics(user) if is_admin else None
     queue = reports.list_reports(user, None, None, None, None,
                                  page=1 if is_admin else None, page_size=100 if is_admin else None,
-                                 total=counts["total"] if is_admin else None)
+                                 total=counts["total"] if counts is not None else None)
     return {"queue": queue, "configuration": admin.catalog(),
             "counts": counts,
             "staff": admin.workers_list(user) if workers else None}
