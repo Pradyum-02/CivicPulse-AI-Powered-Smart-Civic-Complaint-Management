@@ -31,6 +31,22 @@ select cron.schedule(
         join civicpulse_demo.departments d on d.id = r.department_id and d.active
         where r.status in ('submitted', 'reopened')
           and r.assigned_worker_id is null and not r.follows_duplicate
+          -- Production has no development-only wardless worker overrides.
+          -- The API rechecks under the routing lock before assigning.
+          and exists (
+            select 1 from civicpulse_demo.users u
+            where u.role = 'worker' and u.active and u.is_demo = r.is_demo
+              and u.department_id = r.department_id
+              and u.ward_id is not distinct from r.ward_id
+              and (r.ward_id is not null or not exists (
+                select 1 from civicpulse_demo.wards w
+                where (left(w.code, 5) = 'DEMO-') = r.is_demo
+              ))
+              and u.capacity > (
+                select count(*) from civicpulse_demo.assignments a
+                where a.worker_id = u.id and a.ended_at is null
+              )
+          )
       );
     $job$
 );

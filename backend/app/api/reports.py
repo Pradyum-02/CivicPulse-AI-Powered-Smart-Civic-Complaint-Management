@@ -23,6 +23,21 @@ def catalog(_user: User):
     return admin.catalog()
 
 
+@router.get("/api/workspace")
+def workspace(user: User, workers: bool = False):
+    """Authenticate once for the reads rendered together on every refresh."""
+    is_admin = user["role"] == "admin"
+    if workers:
+        require(user, "admin")
+    counts = admin.metrics(user) if is_admin else None
+    queue = reports.list_reports(user, None, None, None, None,
+                                 page=1 if is_admin else None, page_size=100 if is_admin else None,
+                                 total=counts["total"] if is_admin else None)
+    return {"queue": queue, "configuration": admin.catalog(),
+            "counts": counts,
+            "staff": admin.workers_list(user) if workers else None}
+
+
 @router.post("/api/analysis")
 def analyze(request: Request, user: User, photo: Annotated[UploadFile, File()]):
     require(user, "citizen")

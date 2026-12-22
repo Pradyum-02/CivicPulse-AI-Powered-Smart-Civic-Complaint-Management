@@ -57,9 +57,13 @@ def test_scheduler_only_wakes_for_candidates():
     source = (ROOT / "supabase/production_assignment_cron.sql").read_text(encoding="utf8")
     gate = source.split("and exists (", 1)[1].split(");", 1)[0]
     gate = gate.replace("civicpulse_demo.", "")
-    query = f"""with reports(status,assigned_worker_id,follows_duplicate,department_id)
-                   as (values (%s::text,%s::int,%s::bool,1)),
-                   departments(id,active) as (values (1,%s::bool))
+    query = f"""with reports(status,assigned_worker_id,follows_duplicate,department_id,ward_id,is_demo)
+                   as (values (%s::text,%s::int,%s::bool,1,2,true)),
+                   departments(id,active) as (values (1,%s::bool)),
+                   users(id,role,department_id,ward_id,is_demo,active,capacity)
+                     as (values (1,'worker',1,2,true,true,1)),
+                   wards(code) as (values ('DEMO-A')),
+                   assignments(worker_id,ended_at) as (select 1,now() where false)
                 select exists ({gate})"""
     with engine().connect() as db:
         for status in ("submitted", "reopened"):

@@ -87,12 +87,9 @@ export default function Portal({ user, onExit, page, motion, onNavigate }) {
   const openReport = (id) => navigate(`report/${id}`);
   const needsWorkers = adminMode && !reportId && (queueTab || active === 'workers' || active === 'departments');
   const refresh = useCallback(async (signal) => {
-    const request = { actor: user.id, signal };
-    const requests = [api(adminMode ? '/admin/reports?page_size=100' : '/reports', request), api('/catalog', request)];
-    if (adminMode) requests.push(api('/admin/metrics', request));
-    if (needsWorkers) requests.push(api('/admin/workers', request));
     try {
-      const [queue, configuration, counts, staff] = await Promise.all(requests);
+      const { queue, configuration, counts, staff } = await api(
+        needsWorkers ? '/workspace?workers=true' : '/workspace', { actor: user.id, signal });
       if (signal?.aborted) return;
       updateIfChanged(setReports, adminMode ? queue.items : queue);
       updateIfChanged(setCatalog, configuration);
@@ -112,11 +109,12 @@ export default function Portal({ user, onExit, page, motion, onNavigate }) {
   const offset = (queuePage - 1) * 10;
   const reusePage = adminMode && active === 'reports' && !reportId && reportTotal !== null
     && offset < 100 && (offset === 0 || offset < reports.length) && !Object.values(filter).some(v => v.trim());
+  const awaitingQueue = reportTotal === null && loading;
   const adminQueue = reusePage
     ? { key: queueKey, data: { items: reports.slice(offset, offset + 10), total: reportTotal, page: queuePage, page_size: 10 } }
     : filteredQueue;
   useEffect(() => {
-    if (reusePage) return undefined;
+    if (reusePage || awaitingQueue) return undefined;
     if (!adminMode || !queueTab || reportId) return undefined;
     const controller = new AbortController();
     const params = new URLSearchParams({ page: queuePage });
@@ -140,7 +138,7 @@ export default function Portal({ user, onExit, page, motion, onNavigate }) {
     }
     const stop = pollVisible(load, 30000, 160);
     return () => { controller.abort(); stop(); };
-  }, [adminMode, reusePage, active, queueTab, reportId, queuePage, filter, queueKey, user.id]);
+  }, [adminMode, reusePage, awaitingQueue, active, queueTab, reportId, queuePage, filter, queueKey, user.id]);
   const visibleReports = useMemo(() => reports.filter((item) => {
     const query = filter.q.trim().toLowerCase();
     return (!filter.status || item.status === filter.status) &&

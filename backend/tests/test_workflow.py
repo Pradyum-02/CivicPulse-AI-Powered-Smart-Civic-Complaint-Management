@@ -44,6 +44,22 @@ def accounts():
         client.close()
 
 
+def test_workspace_scope(accounts):
+    for role in ("citizen", "roads", "admin"):
+        client = accounts[role]
+        admin = role == "admin"
+        result = client.get("/api/workspace").json()
+        assert result["queue"] == client.get("/api/admin/reports?page_size=100" if admin else "/api/reports").json()
+        assert result["configuration"] == client.get("/api/catalog").json()
+        assert result["staff"] is None
+        staff = client.get("/api/workspace?workers=true")
+        if admin:
+            assert result["counts"] == client.get("/api/admin/metrics").json()
+            assert staff.json()["staff"] == client.get("/api/admin/workers").json()
+        else:
+            assert result["counts"] is None and staff.status_code == 403
+
+
 @pytest.fixture
 def deterministic_assessments(monkeypatch):
     # Synthetic inputs isolate workflow and database behavior. The real classifier is evaluated separately.

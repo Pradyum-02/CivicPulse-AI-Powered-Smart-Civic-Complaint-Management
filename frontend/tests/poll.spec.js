@@ -52,3 +52,18 @@ test('focus reuses a pending session check and refreshes after it completes', as
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect.poll(() => calls).toBe(2);
 });
+
+test('unattended dashboards slow down and input refreshes immediately', async ({ page }) => {
+  const source = readFileSync(new URL('../src/services/poll.js', import.meta.url), 'base64');
+  await page.clock.install();
+  await page.evaluate(async url => {
+    const { pollVisible } = await import(url);
+    window.calls = 0;
+    window.stopPoll = pollVisible(async () => { window.calls++; }, 30000);
+  }, 'data:text/javascript;base64,' + source);
+  await page.clock.runFor(180000);
+  expect(await page.evaluate(() => window.calls)).toBe(5);
+  await page.keyboard.press('Enter');
+  expect(await page.evaluate(() => window.calls)).toBe(6);
+  await page.evaluate(() => window.stopPoll());
+});

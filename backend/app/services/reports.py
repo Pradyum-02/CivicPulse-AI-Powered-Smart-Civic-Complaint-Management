@@ -43,7 +43,7 @@ def scope(user):
     return "true"
 
 
-def list_reports(user, status, department, worker, search, *, page=None, page_size=None):
+def list_reports(user, status, department, worker, search, *, page=None, page_size=None, total=None):
     conditions = [scope(user)]
     values = {"actor": user["id"]}
     for column, value in (("status", status), ("department_id", department), ("assigned_worker_id", worker)):
@@ -59,7 +59,8 @@ def list_reports(user, status, department, worker, search, *, page=None, page_si
         if page is None:
             items = many(db, REPORTS + where + ordering, **values)
         else:
-            total = one(db, "select count(*) as total from civicpulse_demo.reports r" + where, **values)["total"]
+            if total is None:
+                total = one(db, "select count(*) as total from civicpulse_demo.reports r" + where, **values)["total"]
             items = many(db, REPORTS + where + ordering + " limit :limit offset :offset",
                          limit=page_size, offset=(page - 1) * page_size, **values)
     for report in items:

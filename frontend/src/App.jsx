@@ -46,13 +46,13 @@ export default function App() {
     sessionChannel.current = channel;
     channel?.addEventListener('message', refreshSession);
     window.addEventListener('focus', onFocus);
-    window.addEventListener(sessionChangedEvent, refreshSession);
+    window.addEventListener(sessionChangedEvent, onFocus);
     refreshSession();
     return () => {
       sessionRequest.current?.abort();
       channel?.close();
       window.removeEventListener('focus', onFocus);
-      window.removeEventListener(sessionChangedEvent, refreshSession);
+      window.removeEventListener(sessionChangedEvent, onFocus);
     };
   }, []);
 

@@ -1,6 +1,7 @@
 """Run against a disposable, seeded local PostgreSQL database."""
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
+from pathlib import Path
 from threading import Barrier
 from uuid import uuid4
 
@@ -97,6 +98,16 @@ def test_retries_recover_and_drain_once(scheduler, pending, monkeypatch):
                       where r.department_id=:dept""", dept=pending)
             assert tuple(result.values()) == (25, n, n, n)
 
+    # Execute the actual dispatch predicate locally without pg_net or Vault.
+    cron = (Path(__file__).parents[2] / "supabase/production_assignment_cron.sql").read_text()
+    predicate = cron.split("and exists (", 1)[1].split("$job$", 1)[0].strip().removesuffix(";")
+    def dispatchable():
+        with engine().connect() as db:
+            return one(db, "select exists (" + predicate.replace(
+                "where r.status", "where r.department_id=:dept and r.status"
+            ) + " as ready", dept=pending)["ready"]
+
+    assert dispatchable()
     original = reports.assign
 
     def fail_after_insert(db, report, *args):
@@ -111,8 +122,10 @@ def test_retries_recover_and_drain_once(scheduler, pending, monkeypatch):
     assert retry() == 204
     assert retry() == 204
     check(1)
+    assert not dispatchable()
     with engine().begin() as db:
         sql(db, "update civicpulse_demo.users set capacity=25 where department_id=:id", id=pending)
+    assert dispatchable()
     barrier = Barrier(6)
 
     def concurrent(_):
@@ -122,6 +135,7 @@ def test_retries_recover_and_drain_once(scheduler, pending, monkeypatch):
     with ThreadPoolExecutor(6) as pool:
         assert list(pool.map(concurrent, range(6))) == [204] * 6
     check(25)
+    assert not dispatchable()
     assert retry() == 204
     check(25)
 
